@@ -1,0 +1,19 @@
+Palmier Pro Windows - bundled sound effects
+
+The audio files in these directories come from:
+
+1. Kenney Interface Sounds 1.0
+   https://kenney.nl/assets/interface-sounds
+   Directory: kenney-interface
+
+2. Kenney UI Audio
+   https://kenney.nl/assets/ui-audio
+   Directory: kenney-ui-audio
+
+Creator: Kenney Vleugels (https://kenney.nl)
+License: Creative Commons Zero 1.0 Universal (CC0 1.0)
+License URL: https://creativecommons.org/publicdomain/zero/1.0/
+
+These assets may be used in personal, educational, and commercial projects.
+Attribution is not required. The source and license are retained here for
+traceability.

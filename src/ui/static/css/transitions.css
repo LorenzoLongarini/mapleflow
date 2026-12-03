@@ -1,0 +1,287 @@
+/* Transition panel: cards with looping CSS demos */
+.transition-panel-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 0;
+}
+
+.transition-panel-preview {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: center;
+  margin: 9px 0 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-radius: 8px;
+  padding: 8px;
+  background: color-mix(in srgb, var(--accent) 6%, var(--panel-2));
+}
+
+.transition-panel-preview .transition-demo {
+  width: 92px;
+  height: 52px;
+}
+
+.transition-preview-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.transition-preview-copy strong {
+  font-size: 12px;
+}
+
+.transition-panel-preview button {
+  justify-self: end;
+  padding: 3px 9px;
+  font-size: 10px;
+}
+
+.transition-duration-control {
+  display: grid;
+  grid-template-columns: auto minmax(70px, 1fr);
+  align-items: center;
+  gap: 5px 9px;
+  margin-bottom: 8px;
+}
+
+.transition-duration-control[hidden] {
+  display: none;
+}
+
+.transition-duration-control label {
+  color: var(--text);
+  font-size: 11px;
+}
+
+.transition-duration-control input {
+  width: 100%;
+}
+
+.transition-duration-control output {
+  grid-column: 2;
+  color: var(--accent-soft);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.transition-card {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  cursor: grab;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px;
+}
+
+.transition-card:hover,
+.transition-card.selected {
+  border-color: color-mix(in srgb, var(--accent) 64%, var(--line));
+}
+
+.transition-card.selected {
+  background: color-mix(in srgb, var(--accent) 11%, var(--panel-2));
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.transition-card-info {
+  min-width: 0;
+}
+
+.transition-card-info strong {
+  font-size: 12px;
+}
+
+.transition-apply {
+  padding: 2px 11px;
+  font-size: 14px;
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--accent-soft);
+}
+
+.transition-card-actions {
+  display: flex;
+  gap: 3px;
+}
+
+.transition-card-actions button {
+  padding: 2px 7px;
+}
+
+.transition-preview {
+  color: var(--muted);
+}
+
+.transition-clear {
+  border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+}
+
+.transition-demo {
+  position: relative;
+  width: 56px;
+  height: 34px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #000;
+}
+
+.transition-demo .demo-a,
+.transition-demo .demo-b {
+  position: absolute;
+  inset: 0;
+}
+
+.transition-demo .demo-a {
+  background: linear-gradient(135deg, #ff3b24, #751d1a);
+}
+
+.transition-demo .demo-b {
+  background: linear-gradient(135deg, #ff941f, #87400d);
+}
+
+.demo-crossfade .demo-b { animation: demo-crossfade 2s ease-in-out infinite; }
+@keyframes demo-crossfade {
+  0%, 20% { opacity: 0; }
+  55%, 80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.demo-fade .demo-a { animation: demo-fade-out 2s ease-in-out infinite; }
+.demo-fade .demo-b { animation: demo-fade-in 2s ease-in-out infinite; }
+@keyframes demo-fade-out {
+  0%, 15% { filter: brightness(1); }
+  45%, 100% { filter: brightness(0); }
+}
+@keyframes demo-fade-in {
+  0%, 45% { opacity: 0; }
+  50% { opacity: 1; filter: brightness(0); }
+  80%, 90% { opacity: 1; filter: brightness(1); }
+  100% { opacity: 0; }
+}
+
+.demo-slide-left .demo-b { animation: demo-slide-left 2s ease-in-out infinite; }
+@keyframes demo-slide-left {
+  0%, 20% { transform: translateX(102%); }
+  60%, 90% { transform: translateX(0); }
+  100% { transform: translateX(102%); }
+}
+
+.demo-slide-right .demo-b { animation: demo-slide-right 2s ease-in-out infinite; }
+@keyframes demo-slide-right {
+  0%, 20% { transform: translateX(-102%); }
+  60%, 90% { transform: translateX(0); }
+  100% { transform: translateX(-102%); }
+}
+
+.demo-wipe .demo-b { animation: demo-wipe 2s linear infinite; }
+@keyframes demo-wipe {
+  0%, 20% { clip-path: inset(0 100% 0 0); }
+  60%, 90% { clip-path: inset(0 0 0 0); }
+  100% { clip-path: inset(0 100% 0 0); }
+}
+
+.demo-zoom .demo-b { animation: demo-zoom 2s ease-in-out infinite; }
+@keyframes demo-zoom {
+  0%, 20% { transform: scale(1.45); opacity: 0; }
+  60%, 90% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+.demo-slide-up .demo-b { animation: demo-slide-up 2s ease-in-out infinite; }
+@keyframes demo-slide-up {
+  0%, 20% { transform: translateY(102%); }
+  60%, 90% { transform: translateY(0); }
+  100% { transform: translateY(102%); }
+}
+
+.demo-slide-down .demo-b { animation: demo-slide-down 2s ease-in-out infinite; }
+@keyframes demo-slide-down {
+  0%, 20% { transform: translateY(-102%); }
+  60%, 90% { transform: translateY(0); }
+  100% { transform: translateY(-102%); }
+}
+
+.demo-wipe-down .demo-b { animation: demo-wipe-down 2s linear infinite; }
+@keyframes demo-wipe-down {
+  0%, 20% { clip-path: inset(0 0 100% 0); }
+  60%, 90% { clip-path: inset(0 0 0 0); }
+  100% { clip-path: inset(0 0 100% 0); }
+}
+
+.demo-spin .demo-b { animation: demo-spin 2s ease-in-out infinite; }
+@keyframes demo-spin {
+  0%, 20% { transform: rotate(180deg) scale(1.3); opacity: 0; }
+  60%, 90% { transform: rotate(0deg) scale(1); opacity: 1; }
+  100% { transform: rotate(180deg) scale(1.3); opacity: 0; }
+}
+
+.demo-pip-right .demo-b { animation: demo-pip-right 2s ease-in-out infinite; }
+@keyframes demo-pip-right {
+  0%, 20% { inset: 0; border-radius: 0; }
+  60%, 90% { inset: 3px 3px 19px 35px; border-radius: 2px; }
+  100% { inset: 0; border-radius: 0; }
+}
+
+.demo-corner-full .demo-b { animation: demo-corner-full 2s cubic-bezier(.65, 0, .35, 1) infinite; }
+@keyframes demo-corner-full {
+  0%, 20% { inset: 3px 3px 19px 35px; border-radius: 2px; }
+  60%, 90% { inset: 0; border-radius: 0; }
+  100% { inset: 3px 3px 19px 35px; border-radius: 2px; }
+}
+
+.demo-push-left .demo-a { animation: demo-push-left-a 2s ease-in-out infinite; }
+.demo-push-left .demo-b { animation: demo-push-left-b 2s ease-in-out infinite; }
+@keyframes demo-push-left-a {
+  0%, 20% { transform: translateX(0); }
+  60%, 90% { transform: translateX(-102%); }
+  100% { transform: translateX(0); }
+}
+@keyframes demo-push-left-b {
+  0%, 20% { transform: translateX(102%); }
+  60%, 90% { transform: translateX(0); }
+  100% { transform: translateX(102%); }
+}
+
+.demo-push-right .demo-a { animation: demo-push-right-a 2s ease-in-out infinite; }
+.demo-push-right .demo-b { animation: demo-push-right-b 2s ease-in-out infinite; }
+@keyframes demo-push-right-a {
+  0%, 20% { transform: translateX(0); }
+  60%, 90% { transform: translateX(102%); }
+  100% { transform: translateX(0); }
+}
+@keyframes demo-push-right-b {
+  0%, 20% { transform: translateX(-102%); }
+  60%, 90% { transform: translateX(0); }
+  100% { transform: translateX(-102%); }
+}
+
+.demo-zoom-punch .demo-a { animation: demo-zoom-punch-a 2s ease-in-out infinite; }
+.demo-zoom-punch .demo-b { animation: demo-zoom-punch-b 2s ease-in-out infinite; }
+@keyframes demo-zoom-punch-a {
+  0%, 25% { transform: scale(1); opacity: 1; }
+  55%, 100% { transform: scale(1.7); opacity: 0; }
+}
+@keyframes demo-zoom-punch-b {
+  0%, 30% { transform: scale(1.7); opacity: 0; }
+  60%, 90% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+
+.demo-flash .demo-b { animation: demo-crossfade 2s steps(1) infinite; }
+.demo-flash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  animation: demo-flash-burst 2s ease-in-out infinite;
+}
+@keyframes demo-flash-burst {
+  0%, 30% { opacity: 0; }
+  48%, 52% { opacity: 1; }
+  70%, 100% { opacity: 0; }
+}

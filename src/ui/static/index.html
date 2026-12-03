@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MapleFlow</title>
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/topbar.css" />
+    <link rel="stylesheet" href="/css/layout.css" />
+    <link rel="stylesheet" href="/css/panels.css" />
+    <link rel="stylesheet" href="/css/ai.css" />
+    <link rel="stylesheet" href="/css/library.css" />
+    <link rel="stylesheet" href="/css/transitions.css" />
+    <link rel="stylesheet" href="/css/preview.css" />
+    <link rel="stylesheet" href="/css/timeline.css" />
+    <link rel="stylesheet" href="/css/clips.css" />
+    <link rel="stylesheet" href="/css/inspector.css" />
+    <link rel="stylesheet" href="/css/modals.css" />
+    <link rel="stylesheet" href="/css/responsive.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="/assets/MapleFlowIcon.png" alt="" />
+        <div>
+          <strong>MapleFlow</strong>
+          <span>Video editor for Windows</span>
+        </div>
+      </div>
+      <div class="project-identity">
+        <span class="topbar-eyebrow">Current project</span>
+        <span id="project-path" class="project-path">Untitled</span>
+      </div>
+      <div class="settings">
+        <div class="topbar-group project-actions">
+          <button id="projects-home" class="button-quiet" title="Create, open or return to a recent project">Projects</button>
+          <button id="save-project-as" class="button-quiet" title="Save project as">Save as</button>
+          <button id="delete-project" class="button-quiet button-danger" title="Delete the current project and all media stored in its package">Delete</button>
+        </div>
+        <div class="topbar-group utility-actions">
+          <details class="project-format">
+            <summary title="Project resolution and frame rate">Project format</summary>
+            <div class="project-format-popover">
+              <div class="popover-heading">
+                <strong>Project format</strong>
+                <span>Final canvas and playback rate</span>
+              </div>
+              <div class="format-preview" aria-label="Final video canvas preview">
+                <div class="format-preview-stage">
+                  <div id="format-preview-frame" class="format-preview-frame">
+                    <span id="format-preview-resolution">1920 × 1080</span>
+                  </div>
+                </div>
+                <div class="format-preview-meta">
+                  <span><strong id="format-preview-aspect">16:9</strong> aspect</span>
+                  <span><strong id="format-preview-fps">30</strong> fps</span>
+                </div>
+              </div>
+              <label class="format-preset-field">Standard format
+                <select id="format-preset">
+                  <option value="1920x1080">Full HD · 1920 × 1080 · 16:9</option>
+                  <option value="3840x2160">4K UHD · 3840 × 2160 · 16:9</option>
+                  <option value="4096x2160">Cinema 4K · 4096 × 2160 · 256:135</option>
+                  <option value="2048x858">Cinema 2K · 2048 × 858 · 2.39:1</option>
+                  <option value="2560x1440">QHD · 2560 × 1440 · 16:9</option>
+                  <option value="1280x720">HD · 1280 × 720 · 16:9</option>
+                  <option value="720x1280">HD Vertical · 720 × 1280 · 9:16</option>
+                  <option value="1440x1080">Classic HD · 1440 × 1080 · 4:3</option>
+                  <option value="1080x1080">Square · 1080 × 1080 · 1:1</option>
+                  <option value="1080x1350">Social portrait · 1080 × 1350 · 4:5</option>
+                  <option value="1080x1440">Portrait · 1080 × 1440 · 3:4</option>
+                  <option value="1080x1920">Vertical · 1080 × 1920 · 9:16</option>
+                  <option value="2160x3840">4K Vertical · 2160 × 3840 · 9:16</option>
+                  <option value="custom">Custom</option>
+                </select>
+              </label>
+              <div class="project-format-fields">
+                <label>Width <input id="width" type="number" min="1" step="1" /></label>
+                <label>Height <input id="height" type="number" min="1" step="1" /></label>
+                <label>FPS <input id="fps" type="number" min="1" step="1" /></label>
+              </div>
+              <label class="format-background">Canvas background <input id="background-color" type="color" value="#000000" title="Color visible around reduced or moved videos" /></label>
+              <button id="save-settings" class="button-primary" title="Apply project settings">Apply format</button>
+            </div>
+          </details>
+          <button id="export-video" class="button-primary topbar-export" title="Export the current project">Export video</button>
+          <div id="export-queue" class="export-queue" hidden aria-live="polite">
+            <button id="export-queue-open" class="button-quiet" type="button" title="Open export details and controls">
+              <span id="export-queue-label">Export</span>
+            </button>
+            <button id="export-queue-cancel" class="button-danger" type="button" title="Cancel the active export">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace" id="workspace">
+      <aside class="media-panel">
+        <div class="segmented panel-tabs" role="tablist">
+          <button class="panel-tab active" data-panel-tab="media">Media</button>
+          <button class="panel-tab" data-panel-tab="text">Text</button>
+          <button class="panel-tab" data-panel-tab="stickers">Stickers</button>
+          <button class="panel-tab" data-panel-tab="sounds">Sounds</button>
+          <button class="panel-tab" data-panel-tab="transitions">Transitions</button>
+          <button class="panel-tab" data-panel-tab="ai">AI</button>
+        </div>
+
+        <div class="panel-pane media-pane library-panel-pane" data-panel-pane="media">
+          <div class="panel-pane-fixed media-pane-fixed">
+            <div class="panel-head">
+              <div>
+                <span class="panel-kicker">Project</span>
+                <h2>Media library</h2>
+              </div>
+              <button id="refresh" class="button-quiet">Refresh</button>
+            </div>
+            <div class="import-row">
+              <button id="choose-files" class="button-primary">Import media&hellip;</button>
+              <button id="relink-media">Relink selected&hellip;</button>
+              <input id="file-picker" type="file" multiple hidden
+                accept="video/*,audio/*,image/*,.mp4,.mov,.m4v,.webm,.mkv,.avi,.mp3,.wav,.aac,.m4a,.aiff,.aif,.flac,.png,.jpg,.jpeg,.webp,.heic,.heif,.avif,.tiff,.tif,.json,.lottie" />
+            </div>
+          </div>
+          <div id="media-list" class="media-list panel-scroll"></div>
+        </div>
+
+        <div class="panel-pane library-panel-pane ai-panel-pane" data-panel-pane="ai" hidden>
+          <div class="panel-pane-fixed ai-pane-heading">
+            <span class="panel-kicker">Creative tools</span>
+            <div class="panel-head"><h2>AI workspace</h2><span id="ai-status" class="ai-status ok">Local</span></div>
+            <p class="hint">Speech, generation and audio cleanup in separate workspaces.</p>
+            <nav class="ai-workspace-tabs" role="tablist" aria-label="AI workspace section">
+              <button class="active" type="button" role="tab" data-ai-workspace-tab="captions">Subtitles</button>
+              <button type="button" role="tab" data-ai-workspace-tab="generation">Images / video</button>
+              <button type="button" role="tab" data-ai-workspace-tab="cleanup">Audio cleanup</button>
+            </nav>
+          </div>
+          <div class="panel-scroll ai-pane-scroll">
+            <section id="ai-panel" class="ai-workspace">
+              <div class="ai-workspace-pane" data-ai-workspace-pane="captions">
+                <section class="ai-tool-card">
+                  <div class="inspector-section-title">Automatic subtitles</div>
+                  <p class="hint">Select a video or audio clip. Timing and text are inserted directly into a Text lane.</p>
+                  <select id="transcript-language" class="ai-full-row" title="Caption language">
+                    <option value="">Language: auto detect</option>
+                    <option value="it">Italiano</option>
+                    <option value="en">English</option>
+                    <option value="es">Español</option>
+                    <option value="fr">Français</option>
+                    <option value="de">Deutsch</option>
+                    <option value="pt">Português</option>
+                    <option value="nl">Nederlands</option>
+                    <option value="pl">Polski</option>
+                    <option value="ru">Русский</option>
+                    <option value="ja">日本語</option>
+                    <option value="zh">中文</option>
+                    <option value="ar">العربية</option>
+                    <option value="hi">हिन्दी</option>
+                  </select>
+                  <div class="ai-action-stack">
+                    <div id="whisper-model-manager" class="whisper-model-manager">
+                      <div class="whisper-active-model">
+                        <span class="whisper-active-icon" aria-hidden="true">CC</span>
+                        <div><small>Selected model</small><strong id="whisper-active-name">Large v3 Turbo · Q5</strong><span id="whisper-active-size">Included · 547 MiB</span></div>
+                      </div>
+                      <label class="whisper-installed-select">Model in use
+                        <select id="whisper-model" class="ai-full-row" title="Installed model used for local transcription"></select>
+                      </label>
+                      <button id="manage-whisper-models" class="button-quiet ai-full-row" type="button">Manage local models&hellip;</button>
+                    </div>
+                    <button id="test-whisper-endpoint" class="ai-full-row" type="button">Check local transcription engine</button>
+                    <button id="auto-captions" class="ai-full-row" title="Transcribe the selected clip and place captions on the timeline in one step">Auto Captions</button>
+                  </div>
+                  <div id="ai-progress" class="hint ai-progress" hidden>
+                    <div class="ai-progress-head"><span id="ai-progress-message"></span><strong id="ai-progress-percent">0%</strong></div>
+                    <div id="caption-progress-track" class="caption-progress-track" hidden>
+                      <div id="caption-progress-fill" class="caption-progress-fill"></div>
+                    </div>
+                  </div>
+                </section>
+              </div>
+
+              <div class="ai-workspace-pane" data-ai-workspace-pane="generation" hidden>
+                <section class="ai-tool-card ai-credential-card">
+                  <div class="ai-card-title-row"><div class="inspector-section-title">Generation provider</div><span id="generation-provider-badge">Image</span></div>
+                  <label>Provider
+                    <select id="generation-provider" class="ai-full-row" title="Select the cloud provider used for image or video generation">
+                      <option value="gemini">Google Gemini</option>
+                      <option value="openai">OpenAI Images</option>
+                      <option value="replicate">Replicate</option>
+                      <option value="stability">Stability AI</option>
+                    </select>
+                  </label>
+                  <p id="generation-provider-description" class="hint">Gemini is currently connected for image generation. Other providers can be stored securely and enabled as their adapters are added.</p>
+                  <div id="gemini-key-state" class="ai-key-state" aria-live="polite">No key saved</div>
+                  <div class="tool-row" id="ai-key-row">
+                    <input id="gemini-key" type="password" placeholder="Paste provider API key" autocomplete="off" />
+                    <button id="save-gemini-key" title="Save the provider API key in Windows Credential Manager">Save</button>
+                  </div>
+                  <div class="ai-key-actions">
+                    <button id="verify-gemini-key" type="button">Test key</button>
+                    <button id="delete-gemini-key" class="button-danger" type="button">Remove key</button>
+                  </div>
+                </section>
+                <section class="ai-tool-card">
+                  <div class="inspector-section-title">Image generation</div>
+                  <p id="image-generation-hint" class="hint">Generated images are added to project media.</p>
+                  <div class="tool-row">
+                    <input id="image-prompt" placeholder="e.g. sunset over mountains" />
+                    <button id="generate-image" title="Generate an image from the prompt and add it to the media library">Generate</button>
+                  </div>
+                </section>
+                <section class="ai-tool-card ai-future-card">
+                  <div class="ai-card-title-row"><div class="inspector-section-title">Video generation</div><span>Planned</span></div>
+                  <p class="hint">This workspace is ready for a future text-to-video provider.</p>
+                  <div class="tool-row">
+                    <input placeholder="Describe the video to generate" disabled />
+                    <button type="button" disabled>Generate video</button>
+                  </div>
+                </section>
+              </div>
+
+              <div class="ai-workspace-pane" data-ai-workspace-pane="cleanup" hidden>
+                <section class="ai-tool-card">
+                  <div class="ai-card-title-row"><div class="inspector-section-title">Audio cleanup</div><span id="audio-cleanup-engine">DeepFilterNet3</span></div>
+                  <p class="hint">Included locally with MapleFlow. Cleans the selected clip, linked audio or edit group and places a synchronized mix on a new audio lane.</p>
+                  <div id="audio-cleanup-status" class="ai-key-state" aria-live="polite">Checking local engine&hellip;</div>
+                  <div id="audio-cleanup-progress" class="audio-cleanup-progress" role="status" aria-live="polite" hidden>
+                    <div class="audio-cleanup-progress-head">
+                      <span class="audio-cleanup-progress-state"><span class="audio-cleanup-progress-spinner" aria-hidden="true"></span><span id="audio-cleanup-progress-message">Denoise started</span></span>
+                      <strong id="audio-cleanup-progress-percent">0%</strong>
+                    </div>
+                    <div id="audio-cleanup-progress-track" class="audio-cleanup-progress-track" role="progressbar" aria-label="Audio cleanup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                      <div id="audio-cleanup-progress-fill" class="audio-cleanup-progress-fill"></div>
+                    </div>
+                  </div>
+                  <label class="ai-check-row"><input id="deepfilter-post-filter" type="checkbox" /> Use post-filter for stronger noise reduction</label>
+                  <label class="ai-check-row"><input id="deepfilter-replace-original" type="checkbox" checked /> Silence the source selection after creating the cleaned mix</label>
+                  <details class="ai-advanced-options">
+                    <summary>Advanced: use a custom runner or model</summary>
+                    <label>DeepFilterNet3 runner
+                      <input id="deepfilter-runtime-path" placeholder="Optional absolute path to deep-filter.exe" autocomplete="off" />
+                    </label>
+                    <label>Custom model archive
+                      <input id="deepfilter-model-path" placeholder="Optional DeepFilterNet model archive (.tar.gz)" autocomplete="off" />
+                    </label>
+                  </details>
+                  <div class="ai-key-actions">
+                    <button id="check-audio-cleanup" type="button">Verify engine</button>
+                    <button id="clean-selected-audio" class="button-primary" type="button">Clean selected audio</button>
+                  </div>
+                </section>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <div class="panel-pane library-panel-pane" data-panel-pane="text" hidden>
+          <div class="panel-pane-fixed">
+            <div class="panel-head"><h2>Text</h2></div>
+            <p class="hint">Choose a style, then customise it in the inspector.</p>
+          </div>
+          <div id="text-panel-list" class="text-panel-list panel-scroll"></div>
+        </div>
+
+        <div class="panel-pane library-panel-pane" data-panel-pane="stickers" hidden>
+          <div class="panel-pane-fixed">
+            <div class="panel-head"><h2>Stickers</h2></div>
+            <p class="hint">Add at the playhead, then drag or resize in the preview.</p>
+            <div class="tool-row">
+              <input id="sticker-search-input" placeholder="Search free animations…" title="Searches the free LottieFiles catalog" />
+              <button id="sticker-search-btn" title="Search the free LottieFiles catalog">Search</button>
+            </div>
+            <div class="sticker-import-box">
+              <div class="sticker-import-heading">
+                <strong>Import sticker</strong>
+                <span>.json or .lottie link</span>
+              </div>
+              <div class="sticker-import-row">
+                <input id="sticker-url-input" placeholder="Paste asset URL" title="Direct .json or .lottie asset link" />
+                <button id="sticker-url-add" title="Download the animation into this project">Import</button>
+              </div>
+            </div>
+            <div id="sticker-panel-status" class="hint ai-progress" hidden></div>
+          </div>
+          <div class="panel-scroll" aria-label="Sticker results">
+            <div id="sticker-search-results" class="sticker-panel-grid"></div>
+            <div id="sticker-panel-grid" class="sticker-panel-grid"></div>
+          </div>
+        </div>
+
+        <div class="panel-pane library-panel-pane" data-panel-pane="sounds" hidden>
+          <div class="panel-pane-fixed">
+            <div class="panel-head"><h2>Sound effects</h2><span class="free-badge">CC0</span></div>
+            <p class="hint">Preview, add at the playhead, or drag onto an audio track.</p>
+            <div class="tool-row">
+              <input id="sound-search-input" type="search" placeholder="Search click, bell, notification, switch…" aria-label="Search sound effects" />
+              <button id="sound-search-clear" class="button-quiet" type="button" title="Clear sound search">Clear</button>
+            </div>
+            <div id="sound-panel-status" class="hint" aria-live="polite"></div>
+          </div>
+          <div id="sound-panel-grid" class="sound-panel-grid panel-scroll" aria-label="Free sound effects"></div>
+        </div>
+
+        <div class="panel-pane library-panel-pane" data-panel-pane="transitions" hidden>
+          <div class="panel-pane-fixed">
+            <div class="panel-head"><h2>Transitions</h2></div>
+            <p class="hint">Select a cut marker, then choose a transition. You can also drag a transition directly onto the wide cut target.</p>
+            <div id="transition-panel-preview" class="transition-panel-preview">
+              <div id="transition-preview-demo" class="transition-demo demo-crossfade"><span class="demo-a"></span><span class="demo-b"></span></div>
+              <div class="transition-preview-copy"><strong id="transition-preview-name">Crossfade</strong></div>
+              <button id="transition-preview-play" type="button" title="Play the selected cut in the program monitor" disabled>Play cut</button>
+            </div>
+            <div class="transition-duration-control" hidden>
+              <label for="transition-panel-duration">Duration</label>
+              <input id="transition-panel-duration" type="range" min="1" max="90" step="1" />
+              <output id="transition-panel-duration-value">15 frames · 0.5 s</output>
+            </div>
+          </div>
+          <div id="transition-panel-list" class="transition-panel-list panel-scroll"></div>
+        </div>
+      </aside>
+
+      <div class="resize-handle" id="resize-left"></div>
+
+      <section class="center">
+        <div class="preview" id="preview">
+          <div class="preview-empty">No frame selected</div>
+        </div>
+        <div class="transport">
+          <button id="play" title="Play or pause timeline">Play</button>
+          <input id="frame-scrub" type="range" min="0" max="0" step="1" value="0" />
+          <input id="current-frame" type="number" min="0" step="1" value="0" />
+          <span id="timecode">00:00:00</span>
+          <button id="preview-grid-toggle" class="preview-grid-toggle" type="button" aria-pressed="true" title="Show or hide the composition grid">Grid on</button>
+        </div>
+        <div class="timeline-head">
+          <div class="timeline-title">
+            <span class="panel-kicker">Edit</span>
+            <h2>Timeline</h2>
+          </div>
+          <div class="timeline-tools">
+            <div class="timeline-tool-group timeline-view-tools" aria-label="Timeline view controls">
+              <span class="timeline-tool-label">View</span>
+              <div class="toolbar-group">
+                <button id="zoom-out" title="Zoom out timeline">&minus;</button>
+                <span id="zoom-level" class="zoom-level" aria-live="polite" hidden>100%</span>
+                <button id="zoom-in" title="Zoom in timeline">+</button>
+                <button id="zoom-fit" title="Fit the entire timeline in view">Fit</button>
+                <button id="snap-toggle" title="Toggle snapping">Snap</button>
+                <button id="magnet-toggle" title="Close gaps automatically on video/audio tracks">Magnet</button>
+              </div>
+            </div>
+            <div class="timeline-tool-group timeline-insert-tools" aria-label="Insert controls">
+              <span class="timeline-tool-label">Insert</span>
+              <div class="toolbar-group">
+                <button id="add-layer" title="Add an empty visual layer above the timeline">+ Layer</button>
+                <button id="add-selected">Add selected</button>
+                <button id="add-text">Add text</button>
+              </div>
+            </div>
+            <div class="timeline-tool-group timeline-trim-tools" aria-label="Trim controls">
+              <span class="timeline-tool-label">Trim</span>
+              <div class="toolbar-group"><button id="cut-selected" title="Split selected clips at the playhead">Cut</button></div>
+              <div class="segmented trim-mode" role="group" aria-label="Trim mode">
+                <button data-trim-mode="normal" title="Normal trim">Normal</button>
+                <button data-trim-mode="ripple" title="Ripple trim shifts later clips">Ripple</button>
+                <button data-trim-mode="roll" title="Roll trim moves an edit point between touching clips">Roll</button>
+                <button data-trim-mode="slip" title="Slip trim shifts clip source timing without moving the clip">Slip</button>
+              </div>
+            </div>
+            <div class="timeline-tool-group timeline-selection-tools" aria-label="Selection controls">
+              <span class="timeline-tool-label">Selection</span>
+              <div class="toolbar-group">
+                <button id="multi-select-toggle" aria-pressed="false" title="Click, then choose any number of clips">Select clips</button>
+                <span id="selection-count" class="selection-count" hidden>0 selected</span>
+                <button id="group-selected" title="Select clips with Ctrl+click or Shift+click, then group them (Ctrl+G; press again to ungroup)" disabled>Group</button>
+                <button id="ungroup-selected" title="Separate the selected group (Ctrl+G or Ctrl+Shift+G)" disabled>Ungroup</button>
+              </div>
+            </div>
+            <div class="timeline-tool-group timeline-history-tools" aria-label="History controls">
+              <span class="timeline-tool-label">History</span>
+              <div class="toolbar-group">
+                <button id="undo" class="button-quiet" title="Undo latest assistant/UI edit">Undo</button>
+                <button id="recover-project" class="button-quiet" title="Restore the previous saved project snapshot" hidden>Restore backup</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="timeline-library" aria-label="Timeline library">
+          <div class="segmented library-tabs" role="tablist">
+            <button class="library-tab active" data-library-tab="text">Text</button>
+            <button class="library-tab" data-library-tab="transitions">Transitions</button>
+            <button class="library-tab" data-library-tab="stickers">Stickers</button>
+          </div>
+          <div class="library-pane" data-library-pane="text">
+            <button class="library-chip text-chip" draggable="true" data-template-kind="text" data-template-type="text">Text</button>
+            <button class="library-chip text-chip" draggable="true" data-template-kind="text" data-template-type="title">Title</button>
+            <button class="library-chip text-chip" draggable="true" data-template-kind="text" data-template-type="lower-third">Lower third</button>
+            <button class="library-chip text-chip" draggable="true" data-template-kind="text" data-template-type="caption">Caption</button>
+            <button class="library-open-panel" type="button" data-open-panel="text" title="Open all text styles in the side panel">All text</button>
+            <span class="library-hint">Drag onto the timeline</span>
+          </div>
+          <div class="library-pane" data-library-pane="transitions" hidden>
+            <button class="library-chip transition-chip" draggable="true" data-template-kind="transition" data-template-type="crossfade">Crossfade</button>
+            <button class="library-chip transition-chip" draggable="true" data-template-kind="transition" data-template-type="fade">Fade</button>
+            <button class="library-chip transition-chip" draggable="true" data-template-kind="transition" data-template-type="slide-left">Slide L</button>
+            <button class="library-chip transition-chip" draggable="true" data-template-kind="transition" data-template-type="pip-right" title="Riduce il video a tutto schermo nell'angolo in alto a destra">Full to Corner</button>
+            <button class="library-chip transition-chip" draggable="true" data-template-kind="transition" data-template-type="corner-full" title="Espande il video dall'angolo in alto a destra fino a tutto schermo">Corner to Full</button>
+            <button class="library-open-panel" type="button" data-open-panel="transitions" title="Open all transitions in the side panel">All transitions</button>
+            <span class="library-hint">Drop on a cut between two clips</span>
+          </div>
+          <div class="library-pane" data-library-pane="stickers" hidden>
+            <button class="sticker-card" draggable="true" data-template-kind="asset" data-template-type="/assets/lottie-subscribe.json" data-asset-name="Subscribe"><canvas width="88" height="88"></canvas><span>Subscribe</span></button>
+            <button class="sticker-card" draggable="true" data-template-kind="asset" data-template-type="/assets/lottie-bell.json" data-asset-name="Bell"><canvas width="88" height="88"></canvas><span>Bell</span></button>
+            <button class="sticker-card" draggable="true" data-template-kind="asset" data-template-type="/assets/lottie-heart.json" data-asset-name="Like"><canvas width="88" height="88"></canvas><span>Like</span></button>
+            <button class="library-open-panel" type="button" data-open-panel="stickers" title="Open all stickers in the side panel">All stickers</button>
+            <button class="sticker-card" draggable="true" data-template-kind="asset" data-template-type="/assets/lottie-arrow.json" data-asset-name="Arrow"><canvas width="88" height="88"></canvas><span>Arrow</span></button>
+            <button class="sticker-card" draggable="true" data-template-kind="asset" data-template-type="/assets/lottie-pulse.json" data-asset-name="Pulse"><canvas width="88" height="88"></canvas><span>Pulse</span></button>
+            <button class="sticker-card" draggable="true" data-template-kind="asset" data-template-type="/assets/lottie-star.json" data-asset-name="Star"><canvas width="88" height="88"></canvas><span>Star</span></button>
+            <button class="sticker-card" draggable="true" data-template-kind="asset" data-template-type="/assets/lottie-loader.json" data-asset-name="Loader"><canvas width="88" height="88"></canvas><span>Loader</span></button>
+          </div>
+        </div>
+        <div id="timeline" class="timeline"></div>
+      </section>
+
+      <div class="resize-handle" id="resize-right"></div>
+
+      <aside class="inspector">
+        <div class="inspector-head">
+          <span class="panel-kicker">Properties</span>
+          <h2>Inspector</h2>
+        </div>
+        <div id="selection" class="selection">Nothing selected</div>
+
+        <nav id="inspector-tabs" class="inspector-tabs" role="tablist" aria-label="Inspector section">
+          <button class="inspector-tab" type="button" role="tab" data-inspector-target="inspector-position" data-inspector-sections="inspector-position inspector-playback inspector-trim">Clip</button>
+          <button class="inspector-tab" type="button" role="tab" data-inspector-target="inspector-text">Text</button>
+          <button class="inspector-tab" type="button" role="tab" data-inspector-target="inspector-transform" data-inspector-sections="inspector-transform inspector-blur inspector-color">Look</button>
+          <button class="inspector-tab" type="button" role="tab" data-inspector-target="inspector-transition">Transition</button>
+          <button class="inspector-tab" type="button" role="tab" data-inspector-target="inspector-log">Log</button>
+        </nav>
+
+        <div id="inspector-content" class="inspector-content">
+
+        <details id="inspector-position" class="inspector-section" open>
+          <summary class="inspector-section-title"><span>Position</span><button class="info-button" type="button" aria-label="About position" data-tooltip="Timeline start and duration use frames. Opacity ranges from 0% to 100%.">i</button></summary>
+          <label>Start <input id="clip-start" type="number" min="0" step="1" /></label>
+          <label>Duration <input id="clip-duration" type="number" min="1" step="1" /></label>
+          <label>Opacity (%) <input id="clip-opacity" type="number" min="0" max="100" step="5" /></label>
+          <button id="reset-position" class="button-quiet inspector-reset" type="button">Reset opacity</button>
+        </details>
+
+        <details id="inspector-text" class="inspector-section" open>
+          <summary class="inspector-section-title"><span>Text</span><button class="info-button" type="button" aria-label="About text" data-tooltip="Edit content, font, size, color and alignment for the selected text clip.">i</button></summary>
+          <label>Content <input id="clip-text" type="text" /></label>
+          <label>Font
+            <select id="text-font">
+              <option value="Arial">Arial</option>
+              <option value="Arial Black">Arial Black</option>
+              <option value="Segoe UI">Segoe UI</option>
+              <option value="Verdana">Verdana</option>
+              <option value="Tahoma">Tahoma</option>
+              <option value="Trebuchet MS">Trebuchet MS</option>
+              <option value="Georgia">Georgia</option>
+              <option value="Times New Roman">Times New Roman</option>
+              <option value="Courier New">Courier New</option>
+              <option value="Impact">Impact</option>
+              <option value="Comic Sans MS">Comic Sans MS</option>
+            </select>
+          </label>
+          <div class="transform-grid">
+            <label>Size <input id="text-size" type="number" min="6" max="400" step="1" /></label>
+            <label>Color <input id="text-color" type="color" value="#ffffff" /></label>
+          </div>
+          <div class="segmented text-align" role="group" aria-label="Text alignment">
+            <button data-text-align="left" title="Align left">Left</button>
+            <button data-text-align="center" title="Align center">Center</button>
+            <button data-text-align="right" title="Align right">Right</button>
+          </div>
+          <button id="reset-text-style" class="button-quiet inspector-reset" type="button">Reset text style</button>
+        </details>
+
+        <details id="inspector-transform" class="inspector-section" open>
+          <summary class="inspector-section-title"><span>Transform</span><button class="info-button" type="button" aria-label="About transform" data-tooltip="Drag the bottom-right square to resize proportionally, or a blue side handle to resize only W or H. Select Crop to reveal the green crop handles; click outside the crop to apply it, or press Esc to cancel.">i</button></summary>
+          <div class="transform-grid">
+            <label>X (%) <input id="clip-x" type="number" min="-400" max="400" step="1" /></label>
+            <label>Y (%) <input id="clip-y" type="number" min="-400" max="400" step="1" /></label>
+            <label>W (%) <input id="clip-w" type="number" min="1" max="400" step="1" /></label>
+            <label>H (%) <input id="clip-h" type="number" min="1" max="400" step="1" /></label>
+            <label>Rot <input id="clip-rotation" type="number" step="1" /></label>
+          </div>
+          <label class="transform-opacity">Opacity
+            <input id="clip-opacity-slider" type="range" min="0" max="100" step="1" value="100" />
+            <output id="clip-opacity-value">100%</output>
+          </label>
+          <button id="preview-crop-toggle" class="button-quiet" type="button" aria-pressed="false" title="Crop the selected element">Crop</button>
+          <button id="fit-image-frame" class="button-quiet" type="button" title="Center the selected image and fit it inside the preview without cropping" hidden>Fit image to frame</button>
+          <button id="reset-transform" class="button-quiet" type="button" title="Restore the transform and opacity saved when this clip was created">Reset to original</button>
+        </details>
+
+        <details id="inspector-playback" class="inspector-section">
+          <summary class="inspector-section-title"><span>Playback</span><button class="info-button" type="button" aria-label="About playback" data-tooltip="Speed is a multiplier. Volume ranges from 0% to 200%.">i</button></summary>
+          <label>Speed (x) <input id="clip-speed" type="number" min="0.1" max="4" step="0.05" /></label>
+          <label>Volume (%) <input id="clip-volume" type="number" min="0" max="200" step="5" /></label>
+          <button id="reset-playback" class="button-quiet inspector-reset" type="button">Reset playback</button>
+        </details>
+
+        <details id="inspector-trim" class="inspector-section">
+          <summary class="inspector-section-title"><span>Trim</span><button class="info-button" type="button" aria-label="About trim" data-tooltip="Removes source frames from the beginning or end without changing the source file.">i</button></summary>
+          <label>Start <input id="clip-trim-start" type="number" min="0" step="1" /></label>
+          <label>End <input id="clip-trim-end" type="number" min="0" step="1" /></label>
+          <button id="reset-trim" class="button-quiet inspector-reset" type="button">Reset trim</button>
+        </details>
+
+        <details id="inspector-transition" class="inspector-section">
+          <summary class="inspector-section-title"><span>Transitions</span><button class="info-button" type="button" aria-label="About transitions" data-tooltip="Fade the selected clip or crossfade with the next touching clip.">i</button></summary>
+          <div id="transition-status" class="transition-status">Select a clip</div>
+          <div class="transition-inspector-duration">
+            <label for="transition-duration">Duration</label>
+            <input id="transition-duration" type="range" min="1" max="90" step="1" value="15" title="Transition duration" />
+            <output id="transition-duration-value">15 frames · 0.50 s</output>
+          </div>
+          <div class="inspector-button-grid">
+            <button id="transition-preview-selected" title="Play around the selected cut">Preview cut</button>
+            <button id="transition-fade-in" title="Fade selected clip in">Fade In</button>
+            <button id="transition-fade-out" title="Fade selected clip out">Fade Out</button>
+            <button id="crossfade-next" title="Fade selected clip out and the next touching clip in">Crossfade Next</button>
+          </div>
+          <button id="remove-transition" class="button-danger transition-remove-button" title="Remove the complete transition from this cut">Remove transition</button>
+        </details>
+
+        <details id="inspector-blur" class="inspector-section">
+          <summary class="inspector-section-title"><span>Blur</span><button class="info-button" type="button" aria-label="About blur" data-tooltip="Blur the clip, add a fill backdrop, or draw an area and choose whether the blur stays outside or inside it.">i</button></summary>
+          <label>Strength <input id="effect-blur-radius" type="number" min="0" max="80" step="1" value="14" /></label>
+          <button id="apply-blur" title="Blur the whole selected clip">Blur Whole Clip</button>
+          <button id="background-blur" title="Duplicate the clip below as a blurred backdrop that fills the frame">Add Blurred Backdrop</button>
+          <button id="manual-mask-blur" aria-pressed="false" title="Draw an area on the preview that stays sharp; everything else gets blurred">Blur Around an Area&hellip;</button>
+          <div id="mask-tools" hidden>
+            <p id="mask-area-hint" class="hint">Click the preview to add points &mdash; 3 or more define the sharp area. Drag points to adjust, then press the button above when done.</p>
+            <button id="inverse-mask-blur" type="button" aria-pressed="false" title="Invert the mask so the drawn area is blurred and everything outside stays sharp">Inverse: Off (Blur Outside)</button>
+            <label>Blur intensity <input id="mask-blur-strength" type="range" min="0" max="80" step="1" value="14" /></label>
+            <output id="mask-blur-strength-value" class="mask-range-value">14 px</output>
+            <label>Edge softness <input id="mask-feather" type="range" min="0" max="120" step="1" value="20" title="How gradual the border between sharp and blurred is" /></label>
+            <label>Grow area <input id="mask-expand" type="range" min="0" max="0.2" step="0.005" value="0" title="Expand the sharp area outward from the drawn outline" /></label>
+            <label>Points <input id="mask-point-count" type="number" readonly value="0" /></label>
+            <div class="inspector-button-grid">
+              <button id="undo-mask-point" title="Remove the last mask point">Undo Point</button>
+              <button id="clear-mask-points" title="Remove all mask points">Clear</button>
+            </div>
+            <button id="remove-mask-blur" title="Remove the area blur effect from the clip">Remove Area Blur</button>
+          </div>
+          <button id="reset-blur" class="button-quiet inspector-reset" type="button">Reset blur</button>
+        </details>
+
+        <details id="inspector-color" class="inspector-section">
+          <summary class="inspector-section-title"><span>Color</span><button class="info-button" type="button" aria-label="About color" data-tooltip="Adjust brightness, contrast and saturation for the selected clip.">i</button></summary>
+          <div class="effect-grid">
+            <label>Brightness (%) <input id="effect-brightness" type="number" min="-100" max="100" step="5" value="0" /></label>
+            <label>Contrast (%) <input id="effect-contrast" type="number" min="0" max="200" step="5" value="100" /></label>
+            <label>Saturation (%) <input id="effect-saturation" type="number" min="0" max="200" step="5" value="100" /></label>
+          </div>
+          <button id="reset-color" class="button-quiet inspector-reset" type="button">Reset color</button>
+        </details>
+
+        <details id="inspector-log" class="inspector-section inspector-log-section">
+          <summary class="inspector-section-title">
+            <span>Activity log</span>
+            <span class="activity-log-actions">
+              <button id="copy-log" class="copy-log-button" type="button" title="Copy the complete activity log to the clipboard">Copy log</button>
+              <button class="info-button" type="button" aria-label="About activity log" data-tooltip="Shows completed operations and actionable errors.">i</button>
+            </span>
+          </summary>
+          <pre id="log" class="log" tabindex="0" aria-label="Activity log; press Control+A then Control+C to copy manually"></pre>
+        </details>
+        </div>
+
+        <div id="inspector-actions" class="inspector-section inspector-actions">
+          <button id="remove-clip" class="button-danger">Remove clip</button>
+        </div>
+      </aside>
+    </main>
+
+    <div id="whisper-model-modal" class="modal" hidden>
+      <div class="modal-panel whisper-model-modal-panel" role="dialog" aria-modal="true" aria-labelledby="whisper-model-modal-title">
+        <div class="model-modal-head">
+          <div>
+            <div id="whisper-model-modal-title" class="modal-title">Local transcription models</div>
+            <p class="hint">Installed models can be selected immediately. Larger models use more disk space and may be slower.</p>
+          </div>
+          <button id="close-whisper-models" class="button-quiet model-modal-close" type="button" aria-label="Close model manager">&times;</button>
+        </div>
+        <div id="whisper-model-list" class="whisper-model-list" aria-live="polite"></div>
+        <div id="whisper-download-status" class="model-download-status" hidden aria-live="polite">
+          <div class="model-download-copy"><span id="whisper-download-message"></span><strong id="whisper-download-percent">0%</strong></div>
+          <div class="model-download-track"><div id="whisper-download-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="export-modal" class="modal" hidden>
+      <div class="modal-panel">
+        <div id="export-modal-title" class="modal-title">Export video</div>
+        <label>File name <input id="export-name" /></label>
+        <label>Format
+          <select id="export-format">
+            <option value="mp4">MP4 · H.264 + AAC</option>
+            <option value="webm">WebM · VP9 + Opus</option>
+          </select>
+        </label>
+        <div class="export-folder-row">
+          <label>Folder <input id="export-folder" /></label>
+          <button id="export-browse" title="Choose the destination with the system dialog" hidden>Browse&hellip;</button>
+        </div>
+        <p id="export-format-hint" class="hint">MP4 is broadly compatible. WebM is ideal for modern web publishing. An existing file with the same name is overwritten.</p>
+        <div id="export-progress" class="export-progress" hidden>
+          <div class="export-progress-track"><div id="export-progress-fill" class="export-progress-fill"></div></div>
+          <span id="export-progress-label" class="export-progress-label">0%</span>
+        </div>
+        <div id="export-status" class="hint ai-progress" hidden></div>
+        <div class="inspector-button-grid">
+          <button id="export-cancel">Close</button>
+          <button id="export-abort" class="button-danger" hidden>Cancel export</button>
+          <button id="export-start">Export</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="project-gate" class="project-gate" hidden>
+      <div class="project-gate-panel">
+        <div class="project-gate-head">
+          <img src="/assets/MapleFlowIcon.png" alt="" />
+          <div>
+            <strong>MapleFlow</strong>
+            <div class="gate-title">Start editing</div>
+            <div class="meta">Create a project or continue where you left off.</div>
+          </div>
+        </div>
+        <div class="project-gate-content">
+          <div class="project-gate-primary">
+            <div class="project-gate-section gate-new-project">
+              <div class="inspector-section-title">New project</div>
+              <p class="hint">Name the project now. You can adjust resolution and frame rate in the editor.</p>
+              <div class="tool-row">
+                <input id="gate-new-name" placeholder="Project name" />
+                <button id="gate-create" class="button-primary">Create</button>
+              </div>
+            </div>
+            <div class="project-gate-section">
+              <div class="inspector-section-title">Open project</div>
+              <p class="hint">Choose an existing MapleFlow project from your computer.</p>
+              <button id="gate-browse-project">Browse projects&hellip;</button>
+            </div>
+          </div>
+          <div class="project-gate-section gate-recent-projects">
+            <div class="inspector-section-title">Recent projects</div>
+            <div id="gate-recents" class="gate-recents"></div>
+          </div>
+        </div>
+        <div class="gate-footer">
+          <button id="gate-delete-current" class="button-danger">Delete current project</button>
+          <button id="gate-continue" class="gate-continue button-quiet">Continue with current project</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="global-loader" class="global-loader" role="status" aria-live="polite" aria-label="Loading MapleFlow">
+      <img src="/assets/maple-loader.svg" alt="" />
+      <span id="global-loader-message">Loading MapleFlow&hellip;</span>
+      <div id="global-loader-progress" class="global-loader-progress" hidden>
+        <div class="global-loader-progress-track" aria-hidden="true"><div id="global-loader-progress-fill" class="global-loader-progress-fill"></div></div>
+        <span id="global-loader-percent">0%</span>
+      </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js" crossorigin="anonymous"></script>
+    <script type="module" src="/js/main.js"></script>
+  </body>
+</html>

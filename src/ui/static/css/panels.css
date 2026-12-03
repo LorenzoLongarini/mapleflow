@@ -1,0 +1,194 @@
+.media-group-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #555b66;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  margin: 8px 0 2px;
+}
+
+.media-group-label:first-child {
+  margin-top: 0;
+}
+
+.media-empty {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  padding: 18px 10px;
+  line-height: 1.5;
+}
+
+.import-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.media-list {
+  display: grid;
+  gap: 6px;
+}
+
+/* Media items (library panel) */
+.media-item {
+  position: relative;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  border-radius: 6px;
+  padding: 6px 8px;
+  cursor: grab;
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+}
+
+.media-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.media-add,
+.media-remove {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.media-add {
+  color: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel-2));
+  font-weight: 700;
+}
+
+.media-remove:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+.media-item.selected, .clip.selected {
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 0 0 2px #c5a9ff,
+    0 0 0 2px rgba(132, 82, 220, 0.78),
+    0 0 14px rgba(139, 92, 246, 0.72);
+}
+
+.media-thumb-preview {
+  width: 44px;
+  height: 30px;
+  object-fit: cover;
+  border-radius: 3px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.media-thumb-placeholder {
+  width: 44px;
+  height: 30px;
+  background: #111418;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: #555b66;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.media-item-info {
+  min-width: 0;
+}
+
+.media-item-info strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.media-badge {
+  display: inline-block;
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-right: 4px;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.media-badge.video  { background: color-mix(in srgb, var(--c-video) 20%, transparent);  color: var(--c-video); }
+.media-badge.image  { background: color-mix(in srgb, var(--c-image) 20%, transparent);  color: var(--c-image); }
+.media-badge.audio  { background: color-mix(in srgb, var(--c-audio) 20%, transparent);  color: var(--c-audio); }
+.media-badge.lottie { background: color-mix(in srgb, var(--c-lottie) 20%, transparent); color: var(--c-lottie); }
+.media-badge.text   { background: color-mix(in srgb, var(--c-text) 20%, transparent);   color: var(--c-text); }
+
+.media-status {
+  display: inline-block;
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-right: 4px;
+}
+
+.media-status.offline {
+  background: rgba(255, 107, 107, 0.16);
+  color: var(--danger);
+}
+
+/* Left panel tabs */
+.panel-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: row;
+  gap: 3px;
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel-3);
+}
+
+.panel-tabs button {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius-sm) !important;
+  padding: 7px 5px;
+  color: var(--muted);
+  overflow: hidden;
+  font-size: 10px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.panel-tabs button + button {
+  margin-left: 0;
+}
+
+.panel-tabs button.active {
+  color: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel-2));
+  box-shadow: none;
+}

@@ -1,0 +1,54 @@
+appId: com.mapleflow.windows
+productName: MapleFlow
+directories:
+  output: release
+
+files:
+  - dist/src/**/*
+  - src/ui/static/**/*
+  - assets/**/*
+  - package.json
+  # ffprobe-static ships a binary for every platform; only Windows x64 is used.
+  - "!node_modules/ffprobe-static/bin/darwin/**"
+  - "!node_modules/ffprobe-static/bin/linux/**"
+  - "!node_modules/ffprobe-static/bin/win32/ia32/**"
+
+# Native binaries cannot run from inside the archive.
+asarUnpack:
+  - node_modules/ffmpeg-static/**/*
+  - node_modules/ffprobe-static/**/*
+  - node_modules/sharp/**/*
+  - node_modules/@img/**/*
+
+# Downloaded by `npm run vendor`. Speech models are not bundled: the app
+# downloads the one the user picks on first use.
+extraResources:
+  - from: vendor/whisper
+    to: whisper
+  - from: vendor/deepfilternet
+    to: deepfilternet
+
+win:
+  icon: assets/MapleFlowIcon.png
+  target:
+    - target: nsis
+      arch: [x64]
+
+nsis:
+  artifactName: MapleFlow-Setup-${version}.${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+
+fileAssociations:
+  - ext: mapleflow
+    name: MapleFlow Project
+    description: MapleFlow project package
+    role: Editor
+
+publish:
+  provider: github
+  owner: LorenzoLongarini
+  repo: mapleflow

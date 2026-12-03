@@ -1,0 +1,20 @@
+node_modules/
+dist/
+release/
+
+# Native runtimes are downloaded by `npm run vendor`; only their licences and
+# checksums are tracked.
+vendor/**/*.exe
+vendor/**/*.dll
+
+# Speech models are downloaded on demand into %LOCALAPPDATA%\MapleFlow\models.
+*.bin
+
+# Written by scripts/install-mcp.mjs with absolute, machine-specific paths.
+.mcp.json
+*.mapleflow-backup
+
+.env
+.env.*
+*.local
+*.log

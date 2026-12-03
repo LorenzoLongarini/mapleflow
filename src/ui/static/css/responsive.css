@@ -1,0 +1,146 @@
+@container (max-width: 920px) {
+  .timeline-head {
+    grid-template-columns: 1fr;
+  }
+
+  .timeline-title {
+    min-width: 0;
+  }
+
+  .timeline-tools {
+    gap: 6px 8px;
+  }
+
+  .timeline-tool-group {
+    width: 100%;
+  }
+
+  .timeline-tool-group + .timeline-tool-group {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+  }
+}
+
+@media (max-width: 1500px) {
+  .timeline-title {
+    display: block;
+  }
+
+  .timeline-head {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 1280px) {
+  :root {
+    --left-w: 270px;
+    --right-w: 270px;
+  }
+
+  .topbar {
+    gap: 12px;
+  }
+
+  .brand {
+    min-width: auto;
+  }
+
+  .brand span,
+  .topbar-eyebrow {
+    display: none;
+  }
+
+  .project-path {
+    margin-top: 0;
+    max-width: 180px;
+  }
+
+  .timeline-tools {
+    gap: 6px;
+    width: 100%;
+  }
+
+  .timeline-tools button {
+    padding-inline: 7px;
+  }
+}
+
+@media (max-width: 1180px) {
+  :root {
+    --left-w: 280px;
+    --right-w: 280px;
+  }
+
+  .workspace {
+    grid-template-columns: 280px 3px minmax(780px, 1fr) 3px 280px;
+  }
+
+  .panel-tabs button {
+    padding-inline: 3px;
+    font-size: 10px;
+  }
+
+  .export-queue span {
+    display: none;
+  }
+}
+
+@media (max-width: 1140px) {
+  :root {
+    --left-w: 280px;
+    --right-w: 280px;
+  }
+
+  .topbar {
+    grid-template-columns: auto minmax(80px, 1fr) auto;
+    padding-inline: 10px;
+  }
+
+  .brand strong {
+    font-size: 12px;
+  }
+
+  .project-identity {
+    padding-left: 10px;
+  }
+
+  .project-actions {
+    gap: 4px;
+  }
+
+  .project-actions button,
+  .utility-actions button,
+  .project-format > summary {
+    padding-inline: 8px;
+  }
+
+  .project-format > summary {
+    padding-right: 24px;
+  }
+
+  .library-hint {
+    display: none;
+  }
+}
+
+@media (max-height: 760px) {
+  .center {
+    grid-template-rows: minmax(230px, 43%) 42px auto auto minmax(140px, 1fr);
+  }
+
+  .preview-stage {
+    max-height: 84%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

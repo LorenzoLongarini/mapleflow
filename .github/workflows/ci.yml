@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Cache native runtimes
+        uses: actions/cache@v4
+        with:
+          path: |
+            vendor/**/*.exe
+            vendor/**/*.dll
+          key: vendor-${{ hashFiles('vendor/**/SHA256SUMS') }}
+
+      - run: npm run vendor
+      - run: npm run lint
+      - run: npm test
+
+      - name: Drive the editor in Electron
+        run: npx electron scripts/smoke-ui.mjs

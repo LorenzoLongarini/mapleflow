@@ -1,0 +1,43 @@
+name: Bug report
+description: Something in the editor or the MCP tools does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Import a 4K clip
+        2. Split it at ...
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      options:
+        - Editor window
+        - MCP tools (Claude, Codex or another client)
+        - Export
+        - Installer
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: MapleFlow version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Error messages, screenshots, the kind of media involved (codec, resolution, frame rate).
