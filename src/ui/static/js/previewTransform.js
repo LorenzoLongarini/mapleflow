@@ -20,7 +20,7 @@ import {
 import { state } from "./state.js";
 import { textStyleUi } from "./text.js";
 import { renderTimeline } from "./timeline.js";
-import { clamp, roundUi } from "./util.js";
+import { canvasPx, clamp, roundUi } from "./util.js";
 
 const PREVIEW_ALIGNMENT_SNAP_PX = 11;
 
@@ -411,7 +411,7 @@ function startPreviewLayerResize(event, clip, layer, mode = "proportional") {
       factor = latestTransform.width / Math.max(0.02, startTransform.width);
     }
     if (text && mode === "proportional") {
-      text.style.fontSize = `${Math.max(6, style.fontSize * style.fontScale * factor)}px`;
+      text.style.fontSize = canvasPx(Math.max(6, style.fontSize * style.fontScale * factor));
       $("text-size").value = Math.max(6, Math.round(style.fontSize * factor));
     }
     $("clip-w").value = Math.round(latestTransform.width * 100);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { findFontFile, parseFontName, parseFontRegistry } from "../src/media/fonts.js";
+import { findFontFile, parseFontName, parseFontNames, parseFontRegistry } from "../src/media/fonts.js";
 
 const registry = [
   "",
@@ -46,4 +46,13 @@ test("the Windows font registry maps each requested font to its own file", () =>
   assert.equal(file("Not Installed"), undefined);
   // Bitmap fonts cannot be drawn by FFmpeg.
   assert.equal(file("Old Bitmap"), undefined);
+});
+
+test("the font list names faces the way Windows shows them", () => {
+  const names = parseFontNames(registry, "C:\\Windows\\Fonts");
+  assert.ok(names.includes("Arial Bold") && names.includes("Cambria Math"));
+  assert.equal(names.includes("Old Bitmap"), false, "a font FFmpeg cannot draw is not offered");
+  // Every listed name finds its own file when used as a fontName.
+  const fonts = parseFontRegistry(registry, "C:\\Windows\\Fonts");
+  for (const name of names) assert.ok(findFontFile(fonts, parseFontName(name)), name);
 });

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { clearLinkedRegion, clearRegion, rippleDeleteLinkedRanges } from "../src/core/clipEdits.js";
+import { retimeTimeline } from "../src/core/retime.js";
 import { clipEndFrame } from "../src/core/timeline.js";
 import { createClip, createTimeline, createTrack, createTransform, type Timeline } from "../src/core/types.js";
 
@@ -132,4 +133,55 @@ test("a transform given by its top-left corner is centred on the middle of its b
   const transform = createTransform({ x: 0.1, y: 0.2, width: 0.5, height: 0.4 });
   assert.ok(Math.abs(transform.centerX - 0.35) < 1e-9, `centerX ${transform.centerX}`);
   assert.ok(Math.abs(transform.centerY - 0.4) < 1e-9, `centerY ${transform.centerY}`);
+});
+
+test("a faster edit keeps cuts, captions and linked sound in step and shows the same footage", () => {
+  const takes = (mediaType: "video" | "audio") => [
+    createClip({ id: `${mediaType}1`, mediaRef: "m", mediaType, startFrame: 0, durationFrames: 110, trimStartFrame: 30, fadeInFrames: 11, linkGroupId: "one" }),
+    createClip({
+      id: `${mediaType}2`, mediaRef: "m", mediaType, startFrame: 110, durationFrames: 55, trimStartFrame: 300, linkGroupId: "two",
+      opacityTrack: { keyframes: [{ frame: 0, value: 0, interpolationOut: "linear" }, { frame: 22, value: 1, interpolationOut: "linear" }] }
+    })
+  ];
+  const timeline = createTimeline({
+    fps: 30,
+    tracks: [
+      createTrack({
+        type: "text",
+        clips: [
+          createClip({ id: "word1", mediaRef: "text:1", mediaType: "text", startFrame: 11, durationFrames: 11 }),
+          createClip({ id: "word2", mediaRef: "text:2", mediaType: "text", startFrame: 22, durationFrames: 1 }),
+          createClip({ id: "word3", mediaRef: "text:3", mediaType: "text", startFrame: 23, durationFrames: 10 })
+        ]
+      }),
+      createTrack({ type: "video", clips: takes("video") }),
+      createTrack({ type: "audio", clips: takes("audio") })
+    ]
+  });
+
+  retimeTimeline(timeline, 1.1);
+
+  const row = (clip: { startFrame: number; durationFrames: number; speed: number }) => [clip.startFrame, clip.durationFrames, clip.speed];
+  for (const track of timeline.tracks.slice(1)) {
+    assert.deepEqual(track.clips.map(row), [[0, 100, 1.1], [100, 50, 1.1]], "the takes still touch, picture and sound alike");
+    assert.deepEqual(track.clips.map((clip) => clip.trimStartFrame), [30, 300], "each take starts on the same source frame");
+    assert.equal(track.clips[0].fadeInFrames, 10);
+    assert.deepEqual(track.clips[1].opacityTrack?.keyframes.map((keyframe) => keyframe.frame), [0, 20]);
+  }
+  // A one-frame caption survives, and the next one starts after it instead of on top of it.
+  assert.deepEqual(timeline.tracks[0].clips.map(row), [[10, 10, 1], [20, 1, 1], [21, 9, 1]]);
+
+  // A length that does not divide evenly: the speed gives way, the footage shown does not.
+  const odd = createTimeline({
+    fps: 30,
+    tracks: [createTrack({ type: "video", clips: [createClip({ id: "odd", mediaRef: "m", mediaType: "video", startFrame: 0, durationFrames: 7 })] })]
+  });
+  retimeTimeline(odd, 1.1);
+  const [clip] = odd.tracks[0].clips;
+  assert.equal(clip.durationFrames, 6);
+  assert.ok(Math.abs(clip.durationFrames * clip.speed - 7) < 0.001, "still seven source frames");
+
+  // Slower works the same way round.
+  retimeTimeline(timeline, 0.5);
+  assert.deepEqual(timeline.tracks[1].clips.map(row), [[0, 200, 0.55], [200, 100, 0.55]]);
 });

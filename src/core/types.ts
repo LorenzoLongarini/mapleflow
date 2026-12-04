@@ -113,7 +113,7 @@ export interface TextStyle {
   color: Rgba;
   alignment: "left" | "center" | "right";
   shadow: TextShadow;
-  background: Fill;
+  background: TextBox;
   border: Fill;
 }
 
@@ -135,6 +135,16 @@ export interface TextShadow {
 export interface Fill {
   enabled: boolean;
   color: Rgba;
+}
+
+/**
+ * The box behind a text. It hugs the lines of text, grown by the padding on
+ * each side; all three sizes are in project pixels, like the font size.
+ */
+export interface TextBox extends Fill {
+  paddingX: number;
+  paddingY: number;
+  radius: number;
 }
 
 export interface MediaManifest {
@@ -321,7 +331,10 @@ export function createTextStyle(input: Partial<TextStyle> = {}): TextStyle {
     },
     background: {
       enabled: input.background?.enabled ?? false,
-      color: createRgba(input.background?.color ?? { r: 0, g: 0, b: 0, a: 0.6 })
+      color: createRgba(input.background?.color ?? { r: 0, g: 0, b: 0, a: 0.6 }),
+      paddingX: Math.max(0, input.background?.paddingX ?? 0),
+      paddingY: Math.max(0, input.background?.paddingY ?? 0),
+      radius: Math.max(0, input.background?.radius ?? 0)
     },
     border: {
       enabled: input.border?.enabled ?? false,

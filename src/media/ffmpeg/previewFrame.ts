@@ -14,6 +14,7 @@ import {
   renderBox,
   scaleToFitFilter,
   timelineBackgroundColor,
+  transparentCanvasSource,
   visualCropFilter,
   visualEffectsFilter
 } from "./filters.js";
@@ -95,7 +96,7 @@ async function renderClipFrameLayer(
   const opacity = opacityAt(clip, frame);
   if (opacity <= 0) return undefined;
   const out = path.join(dir, `layer-${index}.png`);
-  const canvas = `color=c=black@0.0:s=${timeline.width}x${timeline.height}:d=1`;
+  const canvas = transparentCanvasSource(timeline.width, timeline.height, "d=1");
   const box = renderBox(timeline, clip, frame);
   const transform = transformAt(clip, frame);
   const rotation = layerRotation(box.width, box.height, transform.rotation);
@@ -134,7 +135,11 @@ async function renderClipFrameLayer(
       ? `trim=start=${loopPhaseSeconds(sourceSeconds, asset.duration)},setpts=PTS-STARTPTS,`
       : "";
     const flips = `${transform.flipHorizontal ? "hflip," : ""}${transform.flipVertical ? "vflip," : ""}`;
-    source = `[0:v]${animatedSeek}${flips}`;
+    // After a seek some recordings (phone HEVC with an edit list) hand over their
+    // first frame with a late timestamp. The canvas it is laid on lasts one
+    // second, so that frame would arrive after the picture was already written.
+    const rebase = asset.type === "video" ? "setpts=PTS-STARTPTS," : "";
+    source = `[0:v]${rebase}${animatedSeek}${flips}`;
   }
 
   const prepared = `${source}${scaleToFitFilter(box.width, box.height)},` +

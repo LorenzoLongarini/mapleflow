@@ -49,7 +49,7 @@ export function applyClipProperties(clip: Clip, args: Record<string, unknown>): 
     clip.speed = speed;
   }
   if (volume !== undefined) {
-    if (volume < 0 || volume > 2) throw new ToolError("volume must be between 0 and 2");
+    if (volume < 0 || volume > 8) throw new ToolError("volume must be between 0 and 8");
     clip.volume = volume;
     clip.volumeTrack = undefined;
   }
@@ -76,7 +76,8 @@ export function applyClipProperties(clip: Clip, args: Record<string, unknown>): 
     clip.cropTrack = undefined;
   }
   if (args.content !== undefined) clip.textContent = stringValue(args.content, "content");
-  if (args.fontName !== undefined || args.fontSize !== undefined || args.color !== undefined || args.alignment !== undefined) {
+  const styleFields = ["fontName", "fontSize", "color", "alignment", "box", "shadow", "outline"];
+  if (styleFields.some((field) => args[field] !== undefined)) {
     clip.textStyle = {
       ...createTextStyle(clip.textStyle),
       ...textStyleFromArgs(args, clip.textStyle)
@@ -176,7 +177,49 @@ export function textStyleFromArgs(args: Record<string, unknown>, base?: Partial<
     if (!["left", "center", "right"].includes(alignment)) throw new ToolError("alignment must be left, center, or right");
     style.alignment = alignment as TextStyle["alignment"];
   }
+  if (args.shadow !== undefined) style.shadow.enabled = booleanValue(args.shadow, "shadow");
+  if (args.outline !== undefined) {
+    if (args.outline === false) {
+      style.border.enabled = false;
+    } else {
+      style.border = { enabled: true, color: rgbaFromHex(stringValue(args.outline, "outline")) };
+    }
+  }
+  if (args.box !== undefined) applyTextBox(style, args.box);
   return style;
+}
+
+/** `false` removes the box; an object turns it on and changes only the fields it names. */
+function applyTextBox(style: TextStyle, value: unknown): void {
+  if (value === false) {
+    style.background.enabled = false;
+    return;
+  }
+  const box = objectValue(value, "box");
+  const wasEnabled = style.background.enabled;
+  style.background.enabled = true;
+  if (box.color !== undefined) {
+    style.background.color = rgbaFromHex(stringValue(box.color, "box.color"));
+  } else if (!wasEnabled) {
+    // The stored default is the editor's translucent black; a box asked for without a colour is solid.
+    style.background.color = { r: 0, g: 0, b: 0, a: 1 };
+  }
+  const opacity = optionalNumber(box.opacity, "box.opacity");
+  if (opacity !== undefined) {
+    if (opacity < 0 || opacity > 1) throw new ToolError("box.opacity must be between 0 and 1");
+    style.background.color = { ...style.background.color, a: opacity };
+  }
+  for (const key of ["paddingX", "paddingY", "radius"] as const) {
+    const size = optionalNumber(box[key], `box.${key}`);
+    if (size === undefined) continue;
+    assertNonNegative(size, `box.${key}`);
+    style.background[key] = size;
+  }
+}
+
+function booleanValue(value: unknown, label: string): boolean {
+  if (typeof value !== "boolean") throw new ToolError(`${label} must be true or false`);
+  return value;
 }
 
 function rgbaFromHex(hex: string): Rgba {

@@ -149,3 +149,13 @@ export function loopPhaseSeconds(sourceSeconds: number, loopSeconds: number | un
   if (!loopSeconds || !Number.isFinite(loopSeconds) || loopSeconds <= 0) return 0;
   return round(sourceSeconds % loopSeconds);
 }
+
+/**
+ * A lavfi source for an empty, fully transparent picture. The pixel format has
+ * to be asked for inside the source: on its own `color` hands FFmpeg frames
+ * without an alpha plane, and whatever is drawn on them then covers everything
+ * underneath with opaque black.
+ */
+export function transparentCanvasSource(width: number, height: number, timing: string): string {
+  return `color=c=black@0.0:s=${width}x${height}:${timing},format=rgba`;
+}

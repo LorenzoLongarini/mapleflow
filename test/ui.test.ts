@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import test from "node:test";
 import { projectConstants } from "../src/core/constants.js";
 import { startMapleFlowUiServer } from "../src/ui/server.js";
+import { ffmpegBinary } from "../src/media/binaries.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -134,7 +135,7 @@ test("static UI keeps every JavaScript-bound control present and uniquely addres
     assert.match(html, new RegExp(`id="${resetId}"`));
   }
   assert.match(html, /id="clip-opacity"[^>]+max="100"/);
-  assert.match(html, /id="clip-volume"[^>]+max="200"/);
+  assert.match(html, /id="clip-volume"[^>]+max="800"/);
   assert.match(html, /id="copy-log"[^>]*>Copy log</);
   assert.match(html, /id="log" class="log" tabindex="0"/);
   assert.match(html, /id="choose-files" class="button-primary"/);
@@ -395,7 +396,7 @@ test("UI server creates a persistent default project so byte imports work", asyn
   const projectPath = path.join(root, "DefaultUiProject.mapleflow");
   const imagePath = path.join(root, "drop.png");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y",
       "-f",
       "lavfi",
@@ -456,7 +457,7 @@ test("UI server preserves animated WebP media and records its timing", async () 
   const projectPath = path.join(root, "AnimatedWebp.mapleflow");
   const webpPath = path.join(root, "animated.webp");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y",
       "-f",
       "lavfi",
@@ -550,7 +551,7 @@ test("UI server imports MP4 video by path and bytes", async () => {
   const projectPath = path.join(root, "VideoImport.mapleflow");
   const videoPath = path.join(root, "sample.mp4");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y",
       "-f",
       "lavfi",
@@ -763,7 +764,7 @@ test("UI server supports same-track video placement, cutting, and track deletion
   const firstPath = path.join(root, "first.mp4");
   const secondPath = path.join(root, "second.mp4");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y",
       "-f", "lavfi", "-i", "testsrc=size=96x64:rate=30:duration=1",
       "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
@@ -772,7 +773,7 @@ test("UI server supports same-track video placement, cutting, and track deletion
       "-shortest",
       firstPath
     ]);
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y",
       "-f", "lavfi", "-i", "testsrc2=size=96x64:rate=30:duration=1",
       "-f", "lavfi", "-i", "sine=frequency=660:duration=1",
@@ -845,7 +846,7 @@ test("UI server imports broader FFmpeg video containers by path", async () => {
   const projectPath = path.join(root, "CodecUi.mapleflow");
   const videoPath = path.join(root, "sample.mkv");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y",
       "-f",
       "lavfi",

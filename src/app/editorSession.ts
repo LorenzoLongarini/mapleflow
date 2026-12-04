@@ -10,6 +10,7 @@ import * as effects from "./session/effects.js";
 import { ProjectExporter } from "./session/exportProject.js";
 import * as groups from "./session/groups.js";
 import * as inspect from "./session/inspect.js";
+import * as loudness from "./session/loudness.js";
 import * as mediaLibrary from "./session/mediaLibrary.js";
 import type { JobProgress } from "./session/progress.js";
 import * as proxies from "./session/proxies.js";
@@ -161,6 +162,10 @@ export class EditorSession {
     return tracks.setProjectSettings(this.context, args);
   }
 
+  changeSpeed(args: Args): Promise<Result> {
+    return tracks.changeSpeed(this.context, args);
+  }
+
   addTracks(args: Args): Promise<Result> {
     return tracks.addTracks(this.context, args);
   }
@@ -303,6 +308,15 @@ export class EditorSession {
 
   exportProject(args: Args): Promise<Result> {
     return this.exporter.run(args);
+  }
+
+  /** Where exports go from now on when no folder is named; undefined restores the Videos folder. */
+  setExportDirectory(directory: string | undefined): void {
+    this.exporter.setDirectory(directory);
+  }
+
+  measureLoudness(args: Args): Promise<Result> {
+    return loudness.measureClipLoudness(this.context, args);
   }
 
   getTranscript(args: Args): Promise<Result> {

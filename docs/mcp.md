@@ -19,12 +19,14 @@ A stdio server that is not attached to a window picks its project in this order:
 | `--attach-url <url>` | Where to look for a running window (or set `MAPLEFLOW_MCP_URL`). |
 | `--http`, `--port`, `--host` | Serve Streamable HTTP instead of stdio. |
 
+The HTTP endpoint and the editor's own server answer only requests made from this computer: a request whose `Host` is not `127.0.0.1` or `localhost`, or that carries the `Origin` of a web page, gets a 403. If you reach MapleFlow through a tunnel or a reverse proxy of your own, list its host name in the `MAPLEFLOW_ALLOWED_HOSTS` environment variable (comma-separated). Serving with `--host` on another interface turns the check off, so do that only on a network you trust.
+
 ## Conventions
 
 - **Frames.** Positions and durations are whole project frames: `round(seconds * fps)`. Transcripts, `detect_silence` and `ripple_delete_ranges` with `units: "seconds"` are the documented exceptions.
 - **Short IDs.** Results abbreviate IDs to a unique prefix, as `git` does with commit hashes. Tools accept the short or the full form.
 - **Rows.** `get_timeline` returns each clip as `[id, mediaRef, startFrame, durationFrames, props]`. `props` appears only when a clip differs from the defaults.
-- **Tracks.** `trackIndex` 0 is the top layer.
+- **Tracks.** `trackIndex` 0 is the top layer. `add_clips` without a `trackIndex` uses the first track of that kind with the range free and creates one when none has room, so music under a voice or a cutaway over footage needs no track management. A result that lists `createdTrackIds` renumbered the tracks.
 - **Saving.** Every editing tool saves the project. `undo` reverts the latest edit of the session.
 
 ## Tools
@@ -37,8 +39,9 @@ A stdio server that is not attached to a window picks its project in this order:
 | `get_media` | The media library, optionally filtered by `type`, `folderId` or `query`. |
 | `inspect_timeline` | Renders the composited picture at given frames, returned as images. |
 | `inspect_media` | Sampled frames and waveform of a source file, returned as images. |
-| `get_transcript` | Local speech-to-text for a media file or for timeline clips. Results are cached. |
+| `get_transcript` | Local speech-to-text for a media file or for timeline clips. `words: true` returns one row per word. Results are cached. |
 | `detect_silence` | Pauses in a clip or media file, ready for `ripple_delete_ranges`. Changes nothing by itself. |
+| `measure_loudness` | How loud timeline clips play (LUFS and peak), with their volume and fades applied: for evening out voices and setting music against speech. |
 
 ### Clips
 
@@ -47,7 +50,7 @@ A stdio server that is not attached to a window picks its project in this order:
 | `add_clips`, `insert_clips` | Place media on the timeline; `insert_clips` pushes later clips right. |
 | `move_clips`, `remove_clips`, `split_clips` | Move, delete (leaving a gap) and cut. |
 | `ripple_delete_ranges` | Remove ranges and close the gaps. Linked audio is cut with its video; other sync-locked tracks follow. |
-| `set_clip_properties` | Duration, trims, speed, volume, opacity, fades, transform, crop, text. |
+| `set_clip_properties` | Duration, trims, speed, volume, opacity, fades, transform, crop, text. Speed here changes one clip in place; `change_speed` retimes the whole edit. |
 | `set_keyframes` | Animate volume, opacity, rotation, position, scale or crop. |
 | `apply_effect`, `apply_color` | Blur; brightness, contrast and saturation. |
 | `group_clips`, `ungroup_clips`, `remove_tracks` | Grouping and track removal. |
@@ -58,6 +61,7 @@ A stdio server that is not attached to a window picks its project in this order:
 |---|---|
 | `add_texts` | Titles and other text clips. |
 | `add_captions` | Subtitles as one caption group, from transcript rows or frame entries. |
+| `fonts` | List the installed fonts, or draw a line of text in several of them on one image to choose from. |
 
 ### Media library
 
@@ -68,7 +72,8 @@ A stdio server that is not attached to a window picks its project in this order:
 | Tool | Purpose |
 |---|---|
 | `set_project_settings` | Frame rate, canvas size, background colour. |
-| `export_project` | Render a video, or write XML, FCPXML or a project copy. |
+| `change_speed` | Plays the whole edit faster or slower by a factor, pitch kept. Clips, captions, fades and keyframes are rescaled together. |
+| `export_project` | Render a video, or write XML, FCPXML or a project copy. Without a folder in `outputPath`, the file goes to the applied preset's output folder, otherwise to your Videos folder. |
 | `undo` | Revert the latest edit. |
 | `clean_audio` | Noise removal with DeepFilterNet. |
 | `speech_models` | List, download and select the local speech model. |
@@ -76,12 +81,13 @@ A stdio server that is not attached to a window picks its project in this order:
 
 ## Prompts
 
-Prompts appear as commands in clients that support them. In Claude Code they are `/mcp__mapleflow__new_preset` and `/mcp__mapleflow__use_preset`.
+Prompts appear as commands in clients that support them. In Claude Code they are typed as `/mcp__mapleflow__<prompt>`, for example `/mcp__mapleflow__new_preset`. A client that does not show prompts loses nothing: asking in plain words ("create a MapleFlow preset for my tutorials") leads to the same tool calls.
 
-| Prompt | Purpose |
-|---|---|
-| `new_preset` | Interviews you and saves a preset. |
-| `use_preset` | Applies a preset and edits by its rules. |
+| Prompt | Arguments | Purpose |
+|---|---|---|
+| `new_preset` | `name` | Interviews you and saves a preset. |
+| `use_preset` | `preset` | Applies a preset, lists the newest recordings of its input folder, lets you choose any font it leaves open, and edits by its rules. |
+| `edit_preset` | `preset`, `change` | Changes part of a preset and keeps the rest. |
 
 ## Presets
 
@@ -100,9 +106,19 @@ A preset is one JSON file in `%LOCALAPPDATA%\MapleFlow\presets`. The file name w
       "alignment": "center",
       "transform": { "centerX": 0.5, "centerY": 0.18 }
     },
-    "caption": { "fontSize": 54, "color": "#FFCC00", "transform": { "centerY": 0.86 } }
+    "caption": {
+      "fontSize": 54,
+      "color": "#111111",
+      "shadow": false,
+      "box": { "color": "#FFFFFF", "opacity": 0.9, "paddingX": 20, "paddingY": 8, "radius": 10 },
+      "transform": { "centerY": 0.86 }
+    }
   },
   "silence": { "minSilenceSeconds": 0.5, "paddingSeconds": 0.15 },
+  "folders": {
+    "input": "C:\\Users\\me\\Videos\\Recordings",
+    "output": "C:\\Users\\me\\Videos\\Finished"
+  },
   "rules": [
     "Open every chapter with a title card of two seconds.",
     "Keep background music well under the voice."
@@ -111,9 +127,13 @@ A preset is one JSON file in `%LOCALAPPDATA%\MapleFlow\presets`. The file name w
 ```
 
 - `project` is applied to the open project by `presets` with `action: "apply"`.
-- `textStyles` are used by name: `add_texts` and `add_captions` accept `preset` and `style`, and any field you pass explicitly overrides the style.
+- `textStyles` are used by name: `add_texts` and `add_captions` accept `preset` and `style`, and any field you pass explicitly overrides the style. A style can set the font, size, colour and alignment, turn the `shadow` off, add an `outline` colour, and put a `box` behind the text (colour, opacity, padding and corner radius in pixels).
+- A style without `fontName` leaves the font open. Applying the preset names those styles in `chooseFontFor`, and the assistant offers a few fonts with `fonts` (`action: "preview"`), which saves an image of the same line drawn in each.
 - `silence` is how tight dead-air cuts are: `detect_silence` starts from it when given the preset id. See below.
+- `folders` are full paths, both optional. Applying the preset returns the newest media files of `input` (subfolders are not searched) and makes `output` the folder exports go to until another preset is applied.
 - `rules` are plain sentences. The assistant receives them when the preset is applied and follows them while editing.
+
+Every field except `name` is optional. A preset is where a video starts, not a lock: a value passed in a tool call overrides the preset for that call and leaves the file unchanged. Saving replaces the whole file, so a change is read (`get`), edited, then saved.
 
 Sessions are told only the id and description of each preset; the content is loaded when a preset is used.
 

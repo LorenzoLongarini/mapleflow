@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import test from "node:test";
 import sharp from "sharp";
 import { createClip, createMediaManifest, createTimeline, createTrack } from "../src/core/types.js";
-import { normalizePackagedBinaryPath } from "../src/media/binaries.js";
+import { ffmpegBinary, ffprobeBinary, normalizePackagedBinaryPath } from "../src/media/binaries.js";
 import { resolveSelectedAudioClipIds } from "../src/core/tracks.js";
 import { getDeepFilterNet3Status, deepFilterNet3CommandArgs, runDeepFilterNet3 } from "../src/media/deepFilterNet.js";
 import { alignAudioWavDuration, renderAudioSelectionWav } from "../src/media/ffmpeg/audio.js";
@@ -98,7 +98,7 @@ test("bundled DeepFilterNet3 runtime verifies and cleans a 48 kHz WAV", async (t
   const cleanedPath = path.join(root, "cleaned.wav");
   const alignedPath = path.join(root, "aligned.wav");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y",
       "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1",
       "-f", "lavfi", "-i", "anoisesrc=color=white:sample_rate=48000:duration=1:amplitude=0.1",
@@ -113,7 +113,7 @@ test("bundled DeepFilterNet3 runtime verifies and cleans a 48 kHz WAV", async (t
     const result = await runDeepFilterNet3(inputPath, cleanedPath);
     assert.equal(result.modelSource, "embedded");
     await alignAudioWavDuration(cleanedPath, alignedPath, 1, { sampleRate: 48_000, channels: 1 });
-    const metadata = await execFileAsync("ffprobe", [
+    const metadata = await execFileAsync(ffprobeBinary(), [
       "-v", "error",
       "-show_entries", "format=duration:stream=sample_rate,channels",
       "-of", "default=noprint_wrappers=1",
@@ -132,7 +132,7 @@ test("waveform rendering produces a zoom-safe vector for timeline audio", async 
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "mapleflow-waveform-"));
   const audioPath = path.join(root, "tone.wav");
   try {
-    await execFileAsync("ffmpeg", ["-y", "-f", "lavfi", "-i", "sine=frequency=660:duration=0.5", audioPath]);
+    await execFileAsync(ffmpegBinary(), ["-y", "-f", "lavfi", "-i", "sine=frequency=660:duration=0.5", audioPath]);
     const waveform = await renderWaveformPng(audioPath, { width: 320, height: 80 });
     const svg = Buffer.from(waveform.base64, "base64");
     assert.equal(waveform.mediaType, "image/svg+xml");
@@ -157,11 +157,11 @@ test("video export renders sequential visual clips without black fallback segmen
   const greenPath = path.join(root, "green.mp4");
   const outPath = path.join(root, "out.mp4");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y", "-f", "lavfi", "-i", "color=c=red:s=96x54:r=30:d=2",
       "-pix_fmt", "yuv420p", redPath
     ]);
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y", "-f", "lavfi", "-i", "color=c=green:s=96x54:r=30:d=2",
       "-pix_fmt", "yuv420p", greenPath
     ]);
@@ -192,7 +192,7 @@ test("video export renders sequential visual clips without black fallback segmen
       outPath
     );
 
-    const { stderr } = await execFileAsync("ffmpeg", [
+    const { stderr } = await execFileAsync(ffmpegBinary(), [
       "-hide_banner",
       "-i", outPath,
       "-vf", "blackdetect=d=0.1:pic_th=0.98",
@@ -213,7 +213,7 @@ test("video export rebases fractional-rate source timestamps at cut boundaries",
   try {
     // Phone footage commonly uses 29.97 fps while the project timeline uses 30.
     // Seeking such a source can make its first decoded frame start after PTS 0.
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y", "-f", "lavfi", "-i", "color=c=red:s=96x54:r=30000/1001:d=35",
       "-pix_fmt", "yuv420p", sourcePath
     ]);
@@ -258,7 +258,7 @@ test("video export rebases fractional-rate source timestamps at cut boundaries",
       outPath
     );
 
-    const { stderr } = await execFileAsync("ffmpeg", [
+    const { stderr } = await execFileAsync(ffmpegBinary(), [
       "-hide_banner", "-i", outPath,
       "-vf", "blackdetect=d=0.001:pix_th=0.10",
       "-an", "-f", "null", "-"
@@ -274,7 +274,7 @@ test("video export writes a VP9 WebM when the requested extension is .webm", asy
   const sourcePath = path.join(root, "source.mp4");
   const outPath = path.join(root, "out.webm");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y", "-f", "lavfi", "-i", "color=c=blue:s=64x36:r=30:d=1",
       "-pix_fmt", "yuv420p", sourcePath
     ]);
@@ -295,7 +295,7 @@ test("video export writes a VP9 WebM when the requested extension is .webm", asy
       outPath
     );
 
-    const { stdout } = await execFileAsync("ffprobe", [
+    const { stdout } = await execFileAsync(ffprobeBinary(), [
       "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name", "-of", "default=nw=1:nk=1", outPath
     ]);
     assert.equal(stdout.trim(), "vp9");
@@ -310,7 +310,7 @@ test("video export handles non-integer timeline durations with audio", async () 
   const secondPath = path.join(root, "second.mp4");
   const outPath = path.join(root, "out.mp4");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y",
       "-f", "lavfi", "-i", "testsrc=size=96x54:rate=30:duration=6",
       "-f", "lavfi", "-i", "sine=frequency=440:duration=6",
@@ -319,7 +319,7 @@ test("video export handles non-integer timeline durations with audio", async () 
       "-shortest",
       firstPath
     ]);
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y",
       "-f", "lavfi", "-i", "testsrc2=size=96x54:rate=30:duration=4.6",
       "-f", "lavfi", "-i", "sine=frequency=660:duration=4.6",
@@ -363,7 +363,7 @@ test("video export handles non-integer timeline durations with audio", async () 
     );
 
     assert.equal(exported.durationSeconds, 313 / 30);
-    const { stdout } = await execFileAsync("ffprobe", [
+    const { stdout } = await execFileAsync(ffprobeBinary(), [
       "-v", "error",
       "-show_entries", "stream=codec_type",
       "-of", "csv=p=0",
@@ -380,7 +380,7 @@ test("video export fits chroma-subsampled WebP into an odd-width visual box", as
   const webpPath = path.join(root, "wide.webp");
   const outPath = path.join(root, "out.mp4");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y",
       "-f", "lavfi", "-i", "color=c=white:s=861x114:d=1",
       "-frames:v", "1",
@@ -437,7 +437,7 @@ test("video export preserves VP9 WebM alpha over lower visual layers", async () 
   const overlayPath = path.join(root, "overlay.webm");
   const outPath = path.join(root, "out.mp4");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y",
       "-f", "lavfi",
       "-i", "nullsrc=s=96x54:r=30:d=1,format=rgba,geq=r=0:g=0:b=255:a='255*lt(X,24)'",
@@ -500,7 +500,7 @@ test("preview frame rendering applies visual blur effects", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "mapleflow-preview-effects-"));
   const imagePath = path.join(root, "pattern.png");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y",
       "-f", "lavfi", "-i", "testsrc=size=96x54:rate=1:duration=1",
       "-frames:v", "1",
@@ -536,7 +536,7 @@ test("preview frame rendering applies manual background mask blur", async () => 
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "mapleflow-preview-mask-blur-"));
   const imagePath = path.join(root, "pattern.png");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y",
       "-f", "lavfi", "-i", "testsrc=size=96x54:rate=1:duration=1",
       "-frames:v", "1",
@@ -635,7 +635,7 @@ test("preview frame crop hides an edge without resizing the remaining content", 
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "mapleflow-preview-crop-"));
   const imagePath = path.join(root, "pattern.png");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y",
       "-f", "lavfi", "-i", "testsrc=size=96x54:rate=1:duration=1",
       "-frames:v", "1",
@@ -684,7 +684,7 @@ test("audio rendering applies gain above one hundred percent", async () => {
   const normalPath = path.join(root, "normal.wav");
   const boostedPath = path.join(root, "boosted.wav");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=16000:duration=0.5",
       "-filter:a", "volume=0.2", audioPath
     ]);
@@ -697,7 +697,7 @@ test("audio rendering applies gain above one hundred percent", async () => {
     await renderAudioSelectionWav(makeTimeline(normalClip), manifest, () => audioPath, [normalClip.id], normalPath);
     await renderAudioSelectionWav(makeTimeline(boostedClip), manifest, () => audioPath, [boostedClip.id], boostedPath);
     const rms = async (filePath: string) => {
-      const result = await execFileAsync("ffmpeg", [
+      const result = await execFileAsync(ffmpegBinary(), [
         "-v", "error", "-i", filePath, "-f", "s16le", "-ac", "1", "-ar", "16000", "-"
       ], { encoding: "buffer", maxBuffer: 2 * 1024 * 1024 }) as { stdout: Buffer };
       let sumSquares = 0;
@@ -716,7 +716,7 @@ test("audio rendering applies gain above one hundred percent", async () => {
 });
 
 async function framePixelRgb(videoPath: string, x: number, y: number): Promise<[number, number, number]> {
-  const result = await execFileAsync("ffmpeg", [
+  const result = await execFileAsync(ffmpegBinary(), [
     "-v", "error",
     "-i", videoPath,
     "-frames:v", "1",

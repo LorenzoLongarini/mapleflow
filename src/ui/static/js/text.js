@@ -7,7 +7,7 @@ import { setCurrentFrame } from "./playback.js";
 import { state } from "./state.js";
 import { markNewTimelineClips } from "./timeline.js";
 import { makeTemplateDraggable, safeTrackForMedia } from "./timelineInsert.js";
-import { applyFontCss, displayFontName, hexFromRgba, rgbaUi } from "./util.js";
+import { applyFontCss, canvasPx, displayFontName, hexFromRgba, rgbaUi } from "./util.js";
 
 export function renderTextStyleControls(clip) {
   const style = textStyleUi(clip);
@@ -46,7 +46,10 @@ export function textStyleUi(clip) {
     },
     background: {
       enabled: background.enabled ?? false,
-      color: rgbaUi(background.color, { r: 0, g: 0, b: 0, a: 0.6 })
+      color: rgbaUi(background.color, { r: 0, g: 0, b: 0, a: 0.6 }),
+      paddingX: Number(background.paddingX ?? 0),
+      paddingY: Number(background.paddingY ?? 0),
+      radius: Number(background.radius ?? 0)
     },
     border: {
       enabled: border.enabled ?? false,
@@ -145,7 +148,7 @@ async function applyTextStyleFromUi(props, clipId = state.selectedClip) {
   const layer = $("preview").querySelector(`.preview-layer[data-clip-id="${cssEscape(clip.id)}"] .preview-text-layer`);
   if (layer) {
     if (props.fontName) applyFontCss(layer, props.fontName);
-    if (props.fontSize) layer.style.fontSize = `${Math.max(6, Number(props.fontSize))}px`;
+    if (props.fontSize) layer.style.fontSize = canvasPx(Math.max(6, Number(props.fontSize)));
     if (props.color) layer.style.color = props.color;
     if (props.alignment) {
       layer.style.textAlign = props.alignment;

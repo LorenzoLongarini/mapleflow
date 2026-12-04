@@ -16,7 +16,9 @@
   <img alt="FFmpeg" src="https://img.shields.io/badge/FFmpeg-render-007808?logo=ffmpeg&logoColor=white" />
   <img alt="MCP" src="https://img.shields.io/badge/MCP-server-D97757" />
   <img alt="whisper.cpp" src="https://img.shields.io/badge/whisper.cpp-local%20speech-444444" />
+  <a href="https://claude.com/claude-code"><img alt="Built with Claude Code" src="https://img.shields.io/badge/Built%20with-Claude%20Code-D97757?logo=claude&logoColor=white" /></a>
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/License-GPL--3.0-blue" /></a>
+  <a href="https://www.buymeacoffee.com/lollino"><img alt="Buy me a coffee" src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black" /></a>
 </p>
 
 ![The MapleFlow editor](docs/images/editor.png)
@@ -30,8 +32,8 @@ Everything runs on your computer: editing, export, transcription and noise clean
 - **Timeline editing**: video, audio, image and text tracks, trimming (normal, ripple, roll, slip), splits, groups, fades, transitions, keyframes, crop, blur and colour.
 - **Captions and audio**: local speech-to-text with whisper.cpp, captions from the transcript, noise cleanup with DeepFilterNet, automatic detection of pauses.
 - **Export**: MP4 through FFmpeg, plus XML and FCPXML for other editors.
-- **An assistant in the loop**: 36 MCP tools cover what the window does. If the editor is open, you watch every edit land on your timeline.
-- **Presets**: save your standards for a kind of video (format, text styles, how tight the cuts are, editing rules) and have the assistant apply them every time.
+- **An assistant in the loop**: 39 MCP tools cover what the window does. If the editor is open, you watch every edit land on your timeline.
+- **Presets**: save your standards for a kind of video (format, text styles, how tight the cuts are, folders, editing rules) and have the assistant start from them every time.
 
 ![Editing with the inspector](docs/images/inspector.png)
 
@@ -59,13 +61,30 @@ If you run MapleFlow from source, `npm run mcp:install` registers the server wit
 
 ### Presets
 
-A preset stores how you want a kind of video to look and be edited. Create one from the chat:
+A preset stores how you want one kind of video to look and be edited: the format, your text styles, how tight pauses are cut, the folder your recordings are in, the folder exports go to, and your editing rules in plain words.
 
-```text
-/mcp__mapleflow__new_preset
-```
+You create and change presets by talking to the assistant. Claude Code offers three commands:
 
-The assistant asks about format, text styles, how tight you like dead air cut and your editing rules, then saves the preset. Afterwards, "use my tutorial preset" is enough. Presets are plain JSON files in `%LOCALAPPDATA%\MapleFlow\presets`, so you can edit or share them.
+| Command | What it does |
+|---|---|
+| `/mcp__mapleflow__new_preset` | Asks you a few questions and saves a new preset |
+| `/mcp__mapleflow__use_preset` | Applies a preset to the open project and edits by its rules |
+| `/mcp__mapleflow__edit_preset` | Changes one thing in a preset and keeps the rest |
+
+Not every client shows these commands. Plain sentences do the same in Codex, Claude Desktop and anywhere else:
+
+> Create a MapleFlow preset for my travel vlogs.
+
+> Use my travel vlog preset for this project.
+
+> In my travel vlog preset, make the captions a little smaller.
+
+A few things worth knowing:
+
+- **A preset is a starting point.** Ask for something different in one video and only that video changes. The preset changes when you ask for it.
+- **Fonts can be chosen per video.** Leave the font out of a text style and the assistant draws one of your lines in several installed fonts, so you pick from a picture instead of a list of names.
+- **Folders save typing.** With an input folder, the assistant lists your newest recordings and asks which one to edit. With an output folder, exports land there.
+- **Presets are files.** Each one is a JSON file in `%LOCALAPPDATA%\MapleFlow\presets` that you can edit, back up or share. The [MCP reference](docs/mcp.md#presets) describes the format.
 
 ## Build from source
 
@@ -91,15 +110,24 @@ npm start        # opens the editor
 
 If you find a bug or have an idea, please [open an issue](https://github.com/LorenzoLongarini/mapleflow/issues/new/choose). Thank you: every report makes the editor better. Pull requests are welcome too; [CONTRIBUTING.md](CONTRIBUTING.md) explains how the code is organised.
 
-If MapleFlow saves you some editing time and you feel like it:
+## Support the project
 
-<a href="https://www.buymeacoffee.com/lollino"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy me a coffee" /></a>
+MapleFlow is free, open source and built in my spare time. If it saves you editing time, you can help it keep going:
+
+- **Star the repository**, so other people find it.
+- **Tell me what broke or what is missing** in an [issue](https://github.com/LorenzoLongarini/mapleflow/issues/new/choose).
+- **Buy me a coffee.** It pays for the hours that go into new features and fixes.
+
+<p>
+  <a href="https://www.buymeacoffee.com/lollino"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="48" alt="Buy me a coffee" /></a>
+</p>
 
 ## Credits
 
 - [Palmier Pro](https://github.com/palmier-io/palmier-pro), for the idea of an editor built for assistants.
 - [FFmpeg](https://ffmpeg.org), [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) do the heavy lifting.
 - Interface sounds by [Kenney](https://kenney.nl) (CC0).
+- Built with [Claude Code](https://claude.com/claude-code): much of the code was written together with Claude.
 
 ## License
 

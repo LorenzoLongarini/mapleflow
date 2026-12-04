@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import fs, { createReadStream, createWriteStream } from "node:fs";
 import fsp from "node:fs/promises";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -123,6 +124,16 @@ export async function stopWhisperServer(): Promise<void> {
   });
 }
 
+/**
+ * whisper.cpp uses four threads unless told otherwise, which leaves most of a
+ * modern processor idle: on a 16-core machine sixteen threads transcribe almost
+ * three times faster. One thread per physical core is where it stops paying,
+ * and Node counts logical cores, hence the half.
+ */
+export function whisperThreads(logicalCores = os.availableParallelism()): number {
+  return Math.max(4, Math.min(16, Math.floor(logicalCores / 2)));
+}
+
 async function startServer(modelId: string, modelPath: string): Promise<string> {
   await stopWhisperServer();
   const executable = await whisperServerExecutable();
@@ -132,7 +143,8 @@ async function startServer(modelId: string, modelPath: string): Promise<string> 
     "--model", modelPath,
     "--host", "127.0.0.1",
     "--port", String(port),
-    "--language", "auto"
+    "--language", "auto",
+    "--threads", String(whisperThreads())
   ], {
     cwd: path.dirname(executable),
     windowsHide: true,

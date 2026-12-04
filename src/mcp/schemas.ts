@@ -35,7 +35,22 @@ export const textStyle = {
   fontName: z.string().optional(),
   fontSize: z.number().positive().optional(),
   color: hexColor.optional(),
-  alignment: z.enum(["left", "center", "right"]).optional()
+  alignment: z.enum(["left", "center", "right"]).optional(),
+  box: z
+    .union([
+      z.literal(false),
+      z.object({
+        color: hexColor.optional(),
+        opacity: z.number().min(0).max(1).optional(),
+        paddingX: z.number().min(0).optional(),
+        paddingY: z.number().min(0).optional(),
+        radius: z.number().min(0).optional()
+      })
+    ])
+    .optional()
+    .describe("Solid box behind the text, hugging it; padding and corner radius in pixels. false removes it."),
+  shadow: z.boolean().optional().describe("Soft drop shadow, on by default."),
+  outline: z.union([z.literal(false), hexColor]).optional().describe("Thin outline colour, or false for none.")
 };
 
 /** Picks a named text style from a saved preset; explicit fields still win. */

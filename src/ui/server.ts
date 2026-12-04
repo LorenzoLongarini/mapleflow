@@ -8,6 +8,7 @@ import { EditorSession } from "../app/editorSession.js";
 import { PresetError } from "../app/presets.js";
 import { ProjectStore } from "../app/projectStore.js";
 import { ToolError } from "../core/errors.js";
+import { isLocalRequest } from "../core/localRequests.js";
 import { appPath, userDataPath } from "../core/paths.js";
 import { isMapleFlowPackage } from "../core/projectPackage.js";
 import {
@@ -184,6 +185,11 @@ export async function startMapleFlowUiServer(options: UiServerOptions = {}): Pro
   const assetRoot = appPath("assets");
 
   const server = http.createServer((req, res) => {
+    // The API imports, reads and writes files: a web page must not reach it.
+    if (!isLocalRequest(req, host)) {
+      writeJson(res, 403, { error: "MapleFlow only answers requests made from this computer." });
+      return;
+    }
     void handleRequest(req, res, context, staticRoot, assetRoot).catch((error: unknown) => {
       // A refused edit ("overlaps an existing clip") is the request's fault, not a server failure.
       const refused = error instanceof ToolError || error instanceof PresetError;

@@ -19,13 +19,15 @@ export function registerAudioTools(tools: Toolkit): void {
   tools.read(
     "get_transcript",
     "Transcribes speech locally. Pass a mediaRef for a source file, or clipIds for what those timeline clips play. "
-      + "Segments are rows of [startSeconds, endSeconds, text]; use format 'text' when only the words matter.",
+      + "Segments are rows of [startSeconds, endSeconds, text]; use format 'text' when only the words matter. "
+      + "`words: true` returns one row per spoken word, for captions that show a word at a time.",
     {
       mediaRef: z.string().optional(),
       clipIds: z.array(z.string()).optional(),
       language: z.string().optional().describe("ISO code such as 'it'; detected when omitted."),
       startSeconds: z.number().min(0).optional(),
       durationSeconds: z.number().positive().optional(),
+      words: z.boolean().optional(),
       format: z.enum(["segments", "text"]).optional()
     },
     async (args) => {
@@ -37,6 +39,16 @@ export function registerAudioTools(tools: Toolkit): void {
         throw error;
       }
     }
+  );
+
+  tools.read(
+    "measure_loudness",
+    "Measures how loud timeline clips play, with their volume, fades and speed applied: one row per clip of "
+      + "[clipId, loudnessLufs, peakDb], null where there is too little sound. Use it to even out voices recorded at "
+      + "different levels and to set music against speech, then measure again. To move a clip by N dB multiply its "
+      + "volume by 10^(N/20). A video clip is measured through its linked audio.",
+    { clipIds: z.array(z.string()).min(1).max(80) },
+    (args) => session.measureLoudness(args)
   );
 
   tools.read(

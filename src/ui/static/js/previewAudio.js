@@ -29,7 +29,7 @@ function audibleTimelineAudioClipsAt(frame) {
       audible.push({
         clip,
         trackIndex,
-        volume: clamp(animatedVolume * fadeMultiplierUi(clip, frame), 0, 2)
+        volume: clamp(animatedVolume * fadeMultiplierUi(clip, frame), 0, 8)
       });
     }
   });
@@ -123,7 +123,7 @@ export function releasePreviewAudioElement(audio) {
 }
 
 function setPreviewAudioGain(audio, volume) {
-  const gain = clamp(Number(volume) || 0, 0, 2);
+  const gain = clamp(Number(volume) || 0, 0, 8);
   if (audio._mapleFlowGainNode) {
     audio.volume = 1;
     const context = audio._mapleFlowGainNode.context;

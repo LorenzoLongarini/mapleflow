@@ -18,6 +18,8 @@ interface WhisperVerboseResponse {
   language?: string;
   text?: string;
   segments?: Array<{ start?: number; end?: number; text?: string }>;
+  /** OpenAI-compatible servers answer a word-timing request here. */
+  words?: Array<{ start?: number; end?: number; word?: string }>;
 }
 
 /**
@@ -29,7 +31,7 @@ interface WhisperVerboseResponse {
 export async function transcribeWithWhisper(
   filePath: string,
   language: string | undefined,
-  options: { startSeconds?: number; durationSeconds?: number },
+  options: { startSeconds?: number; durationSeconds?: number; words?: boolean },
   settings: Pick<AppSettings, "whisperEndpoint" | "whisperModel">,
   onProgress?: (completed: number, total: number, message: string) => void
 ): Promise<TranscriptResult> {
@@ -39,7 +41,8 @@ export async function transcribeWithWhisper(
     durationSeconds: options.durationSeconds,
     language,
     endpoint: settings.whisperEndpoint,
-    model: settings.whisperModel
+    model: settings.whisperModel,
+    words: options.words
   });
   const cached = await readCachedTranscript<TranscriptResult>(cachePath);
   if (cached) return cached;
@@ -56,16 +59,20 @@ export async function transcribeWithWhisper(
   let detectedLanguage: string | undefined;
   for (const [index, chunk] of chunks.entries()) {
     onProgress?.(index, chunks.length, `Transcribing audio part ${index + 1} of ${chunks.length}…`);
-    const response = await postWhisperChunk(endpoints, chunk, settings.whisperModel, language, apiKey);
+    const response = await postWhisperChunk(endpoints, chunk, settings.whisperModel, language, apiKey, options.words === true);
     const parsed = (await response.json()) as WhisperVerboseResponse;
     // 16 kHz mono 16-bit PCM is 32 000 bytes per second after the 44-byte header.
     const chunkDurationSeconds = Math.max(0.1, (chunk.data.length - 44) / 32_000);
     detectedLanguage ??= parsed.language;
-    const segments = Array.isArray(parsed.segments) && parsed.segments.length > 0
-      ? parsed.segments
-      : parsed.text
-        ? [{ start: 0, end: 300, text: parsed.text }]
-        : [];
+    const wordRows = options.words && Array.isArray(parsed.words) && parsed.words.length > 0
+      ? parsed.words.map((word) => ({ start: word.start, end: word.end, text: word.word }))
+      : undefined;
+    const segments = wordRows
+      ?? (Array.isArray(parsed.segments) && parsed.segments.length > 0
+        ? parsed.segments
+        : parsed.text
+          ? [{ start: 0, end: 300, text: parsed.text }]
+          : []);
     for (const segment of segments) {
       merged.push({
         start: round(chunk.offsetSeconds + Number(segment.start ?? 0)),
@@ -76,9 +83,10 @@ export async function transcribeWithWhisper(
     onProgress?.(index + 1, chunks.length, `Transcribed audio part ${index + 1} of ${chunks.length}.`);
   }
 
+  const kept = options.words ? joinWordPieces(merged) : merged;
   const transcript: TranscriptResult = {
     language: detectedLanguage ?? language,
-    segments: merged.filter((segment) => segment.text),
+    segments: kept.filter((segment) => segment.text),
     fullText: merged.map((segment) => segment.text).filter(Boolean).join(" ")
   };
   await writeCachedTranscript(cachePath, transcript);
@@ -118,7 +126,8 @@ async function postWhisperChunk(
   chunk: AudioChunk,
   model: string,
   language: string | undefined,
-  apiKey: string | undefined
+  apiKey: string | undefined,
+  words = false
 ): Promise<Response> {
   let lastFailure = "";
   for (const endpoint of endpoints) {
@@ -127,6 +136,13 @@ async function postWhisperChunk(
     if (endpoint.mode === "openai") form.append("model", model);
     form.append("response_format", "verbose_json");
     if (language) form.append("language", language);
+    if (words && endpoint.mode === "openai") {
+      form.append("timestamp_granularities[]", "word");
+    } else if (words) {
+      // whisper.cpp: the shortest segments it can make, never cut inside a word.
+      form.append("max_len", "1");
+      form.append("split_on_word", "true");
+    }
     try {
       const response = await fetch(endpoint.url, {
         method: "POST",
@@ -145,6 +161,30 @@ async function postWhisperChunk(
     }
   }
   throw new Error(`Whisper endpoint is not compatible. ${lastFailure}`.trim());
+}
+
+/**
+ * Word timing arrives as one row per piece of text the model emitted. Most are
+ * whole words, but punctuation can come on its own and a word after an
+ * apostrophe can be split from what precedes it ("l'" + "ha"). A caption shows
+ * one row at a time, so those pieces are put back with their word.
+ */
+export function joinWordPieces(pieces: TranscriptSegment[]): TranscriptSegment[] {
+  const words: TranscriptSegment[] = [];
+  for (const piece of pieces) {
+    const text = piece.text.trim();
+    if (!text) continue;
+    const previous = words.at(-1);
+    const closesPrevious = /^[\p{P}\p{S}]+$/u.test(text) && !/^[\p{Ps}\p{Pi}\u00BF\u00A1]/u.test(text);
+    const previousIsOpen = previous !== undefined && /['\u2019\p{Ps}\p{Pi}\u00BF\u00A1]$/u.test(previous.text);
+    if (previous && (closesPrevious || previousIsOpen)) {
+      previous.text += text;
+      previous.end = Math.max(previous.end, piece.end);
+    } else {
+      words.push({ start: piece.start, end: piece.end, text });
+    }
+  }
+  return words;
 }
 
 function round(value: number): number {

@@ -17,8 +17,14 @@ export class ProjectExporter {
   private abortController: AbortController | null = null;
   /** Settles when the latest video export has fully stopped, whatever its outcome. */
   private running: Promise<void> = Promise.resolve();
+  /** Folder exports go to when the caller names none; set by applying a preset. */
+  private directory: string | undefined;
 
   constructor(private readonly ctx: SessionContext) {}
+
+  setDirectory(directory: string | undefined): void {
+    this.directory = directory;
+  }
 
   getProgress(): JobProgress | { active: false } {
     return this.progress ?? { active: false };
@@ -39,9 +45,15 @@ export class ProjectExporter {
     const requestedPath = optionalString(args.outputPath, "outputPath");
     // "export to clip.mp4" means a video, whatever the default mode is.
     const mode = optionalString(args.mode, "mode") ?? modeForExtension(requestedPath) ?? "mapleflow";
-    const outputPath = requestedPath ?? defaultExportPath(this.ctx.projectPath, mode);
+    const directory = this.directory ?? defaultExportDirectory();
+    // A bare file name is a name for the export, not a place relative to
+    // wherever the process was started.
+    const outputPath = requestedPath
+      ? path.resolve(directory, requestedPath)
+      : path.join(directory, defaultExportName(this.ctx.projectPath, mode));
     const overwrite = args.overwrite === undefined ? true : Boolean(args.overwrite);
     if (!overwrite && await pathExists(outputPath)) throw new ToolError(`Output already exists: ${outputPath}`);
+    await fs.mkdir(path.dirname(outputPath), { recursive: true });
     if (mode === "xml") {
       await fs.writeFile(outputPath, exportXmeml(this.ctx.timeline, this.ctx.manifest), "utf8");
       return { status: "finished", mode, outputPath };
@@ -161,16 +173,16 @@ async function requireReplaceablePackagePath(outputPath: string): Promise<void> 
   );
 }
 
-function defaultExportPath(projectPath: string | undefined, mode: string): string {
+function defaultExportName(projectPath: string | undefined, mode: string): string {
   const base = projectPath ? path.basename(projectPath, path.extname(projectPath)) : projectConstants.defaultProjectName;
   const extension = mode === "xml" ? "xml" : mode === "fcpxml" ? "fcpxml" : mode === "video" ? "mp4" : projectConstants.fileExtension;
-  return path.join(defaultExportDirectory(), `${base}-export.${extension}`);
+  return `${base}-export.${extension}`;
 }
 
 /**
  * The working directory is wherever the MCP client or a shortcut happened to
- * start the process, so an export without an outputPath goes to the user's
- * Videos folder instead, or to their home folder when there is none.
+ * start the process, so an export without a folder goes to the user's Videos
+ * folder instead, or to their home folder when there is none.
  */
 function defaultExportDirectory(): string {
   const home = os.homedir();

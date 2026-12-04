@@ -76,10 +76,21 @@ export function registerTimelineTools(tools: Toolkit): void {
   );
 
   tools.edit(
+    "change_speed",
+    "Plays the whole edit faster or slower, with the pitch of voices kept: factor 1.1 is 10% faster. Clips, "
+      + "captions, fades and keyframes are rescaled together, so cuts and captions stay in step and no removed "
+      + "footage comes back. Music already on the timeline is sped up too: lay it after this call, or give its clip "
+      + "speed 1 again with set_clip_properties.",
+    { factor: z.number().min(0.25).max(4) },
+    (args) => session.changeSpeed(args)
+  );
+
+  tools.edit(
     "export_project",
     "Exports the project. Mode 'video' renders the timeline to a video file and returns when it is finished; "
       + "'xml' and 'fcpxml' write an interchange file for other editors; 'mapleflow' saves a copy of the project. "
-      + "Without a mode it follows the outputPath extension. Videos go to the user's Videos folder by default.",
+      + "Without a mode it follows the outputPath extension. Without an outputPath, or with only a file name, the "
+      + "export goes to the output folder of the applied preset, otherwise to the user's Videos folder.",
     {
       mode: z.enum(["video", "xml", "fcpxml", "mapleflow"]).optional(),
       outputPath: z.string().optional(),

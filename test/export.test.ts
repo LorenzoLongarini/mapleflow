@@ -9,6 +9,7 @@ import { createClip, createMediaManifest, createTimeline, createTrack } from "..
 import { renderAudioSelectionWav } from "../src/media/ffmpeg/audio.js";
 import { renderCompositeTimelineVideo } from "../src/media/ffmpeg/export.js";
 import { renderTimelineFrameJpeg } from "../src/media/ffmpeg/previewFrame.js";
+import { ffmpegBinary, ffprobeBinary } from "../src/media/binaries.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -71,7 +72,7 @@ test("captions with apostrophes, percent signs and backslashes are drawn as type
 
 /** Pixels of the first frame that are clearly brighter than a black canvas. */
 async function brightPixelCount(mediaPath: string): Promise<number> {
-  const result = await execFileAsync("ffmpeg", [
+  const result = await execFileAsync(ffmpegBinary(), [
     "-v", "error",
     "-i", mediaPath,
     "-frames:v", "1",
@@ -96,7 +97,7 @@ test("audio mixes with more clips than one FFmpeg command line can carry", async
   const selectionPath = path.join(root, "selection.wav");
   try {
     await fs.mkdir(mediaDir, { recursive: true });
-    await execFileAsync("ffmpeg", ["-y", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=20", tonePath]);
+    await execFileAsync(ffmpegBinary(), ["-y", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=20", tonePath]);
     // 120 back-to-back cuts of a steady tone: the result must again be a
     // steady tone, with no gap, overlap or level change where groups meet.
     const clips = Array.from({ length: 120 }, (_, index) => createClip({
@@ -139,7 +140,7 @@ test("audio mixes with more clips than one FFmpeg command line can carry", async
 /** RMS level of consecutive windows of the file's audio, as mono 8 kHz samples. */
 async function windowedRms(mediaPath: string, windowSeconds: number): Promise<number[]> {
   const sampleRate = 8000;
-  const result = await execFileAsync("ffmpeg", [
+  const result = await execFileAsync(ffmpegBinary(), [
     "-v", "error", "-i", mediaPath, "-vn", "-f", "s16le", "-ac", "1", "-ar", String(sampleRate), "-"
   ], { encoding: "buffer", maxBuffer: 64 * 1024 * 1024 }) as { stdout: Buffer };
   const windowSamples = Math.round(windowSeconds * sampleRate);
@@ -216,5 +217,86 @@ test("an export that finished is not failed by a temp folder that cannot be remo
     t.mock.restoreAll();
     await Promise.all(held.map((target) => rm(target, { recursive: true, force: true })));
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("an export with sound keeps every frame of the timeline, the last ones included", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "mapleflow-export-tail-"));
+  const source = path.join(root, "source.mp4");
+  // Phone-like footage: 29.97 fps picture with sound, on a 30 fps timeline.
+  await execFileAsync(ffmpegBinary(), [
+    "-y", "-f", "lavfi", "-i", "testsrc2=s=160x90:r=30000/1001:d=6", "-f", "lavfi", "-i", "sine=f=440:d=6",
+    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", source
+  ]);
+  const manifest = createMediaManifest();
+  manifest.entries.push({
+    id: "m1", name: "source.mp4", type: "video", source: { external: { absolutePath: source } },
+    duration: 6, hasAudio: true, sourceWidth: 160, sourceHeight: 90, sourceFPS: 29.97
+  });
+  // Three takes butted together, as a cut of talking footage leaves them.
+  const takes = [[10, 47], [70, 31], [120, 23]];
+  const clipsOf = (mediaType: "video" | "audio") => {
+    let startFrame = 0;
+    return takes.map(([trimStartFrame, durationFrames]) => {
+      const clip = createClip({ mediaRef: "m1", mediaType, startFrame, durationFrames, trimStartFrame });
+      startFrame += durationFrames;
+      return clip;
+    });
+  };
+  const timeline = createTimeline({
+    fps: 30,
+    width: 160,
+    height: 90,
+    tracks: [createTrack({ type: "video", clips: clipsOf("video") }), createTrack({ type: "audio", clips: clipsOf("audio") })]
+  });
+
+  try {
+    const outPath = path.join(root, "out.mp4");
+    await renderCompositeTimelineVideo(timeline, manifest, () => source, outPath);
+    const { stdout } = await execFileAsync(ffprobeBinary(), [
+      "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", outPath
+    ]);
+    assert.equal(Number(stdout.trim()), 101, "47 + 31 + 23 frames, none lost at the end");
+    const sound = await execFileAsync(ffprobeBinary(), [
+      "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=duration", "-of", "csv=p=0", outPath
+    ]);
+    assert.ok(Math.abs(Number(sound.stdout.trim()) - 101 / 30) < 0.03, "the sound is as long as the picture");
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a preview frame shows footage whose first frame after a seek arrives late", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "mapleflow-preview-late-"));
+  const source = path.join(root, "sparse.mp4");
+  // One frame a second: seeking between two frames hands over the next one with
+  // a timestamp well past zero, as phone footage with an edit list does.
+  await execFileAsync(ffmpegBinary(), [
+    "-y", "-f", "lavfi", "-i", "testsrc2=s=160x90:r=1:d=4", "-c:v", "libx264", "-pix_fmt", "yuv420p", source
+  ]);
+  const manifest = createMediaManifest();
+  manifest.entries.push({
+    id: "m1", name: "sparse.mp4", type: "video", source: { external: { absolutePath: source } },
+    duration: 4, sourceWidth: 160, sourceHeight: 90, sourceFPS: 1
+  });
+  const timeline = createTimeline({
+    fps: 30,
+    width: 160,
+    height: 90,
+    tracks: [
+      createTrack({
+        type: "video",
+        clips: [createClip({ mediaRef: "m1", mediaType: "video", startFrame: 0, durationFrames: 60, trimStartFrame: 15 })]
+      })
+    ]
+  });
+
+  try {
+    const preview = await renderTimelineFrameJpeg(timeline, manifest, () => source, 0);
+    const previewPath = path.join(root, "preview.jpg");
+    await fs.writeFile(previewPath, Buffer.from(preview.base64, "base64"));
+    assert.ok(await brightPixelCount(previewPath) > 1000, "the frame must show the picture, not the empty canvas");
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
   }
 });

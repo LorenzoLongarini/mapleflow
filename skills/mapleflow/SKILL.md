@@ -18,7 +18,9 @@ MapleFlow is a Windows video editor. Its MCP tools change the open project and s
 
 - Everything is in project frames: `round(seconds * fps)`. The exceptions say so: transcript rows, `detect_silence` ranges and `ripple_delete_ranges` with `units: "seconds"` use seconds of the source file.
 - `trackIndex` 0 is the top layer. Overlays, titles and captions go above the footage they cover; music and voice go on audio tracks.
+- To lay music under a voice or a cutaway over footage, call `add_clips` without `trackIndex`: it uses a track with that range free or creates one (audio below, picture on top).
 - A video with sound places a linked audio clip. Linked and grouped clips move, trim and delete together.
+- "Make it 10% faster" or "at 1.1x" about a finished edit is one `change_speed` call (`factor: 1.1`): cuts, captions and sound stay in step and voices keep their pitch. Music already on the timeline is sped up with the rest: lay it afterwards, or set the music clip back to `speed: 1`. `set_clip_properties` `speed` is for a single clip: the clip keeps its place and length and shows more of its source.
 
 ## Cutting talking footage
 
@@ -47,20 +49,28 @@ MapleFlow is a Windows video editor. Its MCP tools change the open project and s
 
 - Captions: pass `get_transcript` segments straight to `add_captions` as `rows`. If the transcript came from timeline clips, pass its `timelineOffsetSeconds` as `offsetSeconds`. Restyle a caption group by sending it again with its `captionGroupId` and `replaceGroup: true`.
 - Titles and lower thirds: `add_texts`. Positions are fractions of the canvas (`transform.centerX`/`centerY`).
-- `fontName` is a font installed on the user's Windows, such as "Georgia" or "Arial Bold". A font that is not installed is drawn in Segoe UI, so check with `inspect_timeline` after using an unusual one.
+- `fontName` is a font installed on the user's Windows, such as "Georgia" or "Arial Bold"; `fonts` with `action: "list"` names them all. A font that is not installed is drawn in Segoe UI.
+- When the font is the user's choice, do not ask them to pick from names. Call `fonts` with `action: "preview"`, three to six candidates and a real line of the video as `sample`, then tell the user where the image is and let them choose.
+- A text has a soft shadow unless you pass `shadow: false`. `box` puts a solid box behind it that hugs the text: `{ color, opacity, paddingX, paddingY, radius }`, sizes in pixels. `outline` takes a colour. For dark text on a light box, turn the shadow off.
 - If the user has a preset, name its text style (`preset` + `style`) instead of repeating fonts and colours.
+- A caption you write yourself, such as a note or a comment, follows the tone of the scene. When people are joking, play along or stay out of it: do not correct or fact-check a joke.
 
 ## Sound
 
-- `set_clip_properties` `volume` is linear gain: 1 is unchanged, 0.5 is about -6 dB, 0.25 about -12 dB. Under speech, music usually sits well below the voice; follow the preset's rule if there is one.
+- `set_clip_properties` `volume` is linear gain: 1 is unchanged, 0.5 is about -6 dB, 0.25 about -12 dB, 2 is +6 dB, 4 is +12 dB (the limit is 8). Under speech, music usually sits well below the voice; follow the preset's rule if there is one.
+- Do not set levels by guessing. `measure_loudness` on the speech clips tells how loud each one plays; bring the quiet ones up until the voices sit within about 2 LU of each other, measure again, and keep `peakDb` below -1. For music against a voice, measure both.
+- Someone far from the microphone inside a longer clip: `split_clips` around their line and raise only that piece.
 - `clean_audio` removes background noise and puts the cleaned track in place of the original.
 - Fades: `fadeInFrames`/`fadeOutFrames`; anything more complex: `set_keyframes`.
 
 ## Presets
 
-Presets hold the user's standards for a kind of video: format, named text styles, how tight dead-air cuts are, and editing rules in plain language.
+Presets hold the user's standards for a kind of video: format, named text styles, how tight dead-air cuts are, input and output folders, and editing rules in plain language.
 
 - When the user names a preset or asks for "the usual style", call `presets` with `action: "apply"` and follow the returned rules for the rest of the conversation.
+- `inputFiles` in the result are the newest recordings of the preset's input folder. If the user has not said which file to edit, show the first few and ask.
+- `chooseFontFor` names the text styles whose font is chosen per video. Settle it with a `fonts` preview before adding text, then pass that `fontName` together with `preset` and `style`.
+- A preset is a starting point. When the user wants this video different ("bigger captions here", "no music this time"), do it for this video and leave the preset alone. Change the preset only when they ask to.
 - When the user states a standard worth keeping ("always put the title top-left in yellow"), offer to save it into a preset with `action: "save"`. Saving replaces the whole preset: read it with `get`, change it, then save.
 - Never invent rules. A preset contains what the user decided.
 
@@ -70,5 +80,5 @@ Transcription runs locally and needs a model the user downloads once. If `get_tr
 
 ## Finishing
 
-- `export_project` with `mode: "video"` renders the timeline and returns the output path when done. Say where the file is.
+- `export_project` with `mode: "video"` renders the timeline and returns the output path when done. Say where the file is. With only a file name as `outputPath`, the video goes to the applied preset's output folder, or to the user's Videos folder.
 - Summarise the edit in a few lines: what changed, the final duration, anything you were unsure about.

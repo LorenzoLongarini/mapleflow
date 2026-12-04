@@ -42,6 +42,7 @@ export function fitPreviewStage(stage) {
   const stageHeight = stageWidth / ratio;
   stage.style.width = `${Math.floor(stageWidth)}px`;
   stage.style.height = `${Math.floor(stageHeight)}px`;
+  stage.style.setProperty("--canvas-px", `${Math.floor(stageWidth) / width}px`);
   stage.style.maxWidth = "none";
   stage.style.maxHeight = "none";
   stage.style.aspectRatio = `${width} / ${height}`;

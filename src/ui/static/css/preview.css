@@ -325,6 +325,32 @@
   line-height: 1.08;
 }
 
+/* A text with a box: the box wraps the lines of text and sits where the text does. */
+.preview-layer.has-text-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.preview-layer.has-text-box[data-text-align="left"] {
+  justify-content: flex-start;
+  padding-left: 5%;
+}
+
+.preview-layer.has-text-box[data-text-align="right"] {
+  justify-content: flex-end;
+  padding-right: 5%;
+}
+
+.preview-text-layer.boxed {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  flex: 0 1 auto;
+  line-height: normal;
+}
+
 .preview-layer.text,
 .preview-layer.lottie,
 .preview-layer.image,

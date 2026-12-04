@@ -9,8 +9,10 @@ export function registerClipTools(tools: Toolkit): void {
 
   tools.edit(
     "add_clips",
-    "Places media on the timeline. A video with audio also places its linked audio clip. Fails if the range is "
-      + "occupied unless overwrite is set. Omit trackIndex on every entry to use the first compatible track.",
+    "Places media on the timeline. A video with audio also places its linked audio clip. Omit trackIndex on every "
+      + "entry to use the first track of that kind with the range free; when none has room a new track is created "
+      + "(audio below the others, picture on top) and listed in createdTrackIds. With a trackIndex the call fails if "
+      + "the range is occupied, unless overwrite is set.",
     {
       entries: z
         .array(
@@ -114,14 +116,15 @@ export function registerClipTools(tools: Toolkit): void {
   tools.edit(
     "set_clip_properties",
     "Changes properties of one or more clips; only the fields you pass change. Duration, trims and speed also apply "
-      + "to linked audio. Setting volume or opacity replaces their keyframes.",
+      + "to linked audio. Speed leaves the clip where it is and as long as it is, so a faster clip shows more of its "
+      + "source; to play a finished edit faster use change_speed. Setting volume or opacity replaces their keyframes.",
     {
       clipIds,
       durationFrames: frameCount.optional(),
       trimStartFrame: frame.optional(),
       trimEndFrame: frame.optional(),
       speed: z.number().positive().optional(),
-      volume: z.number().min(0).max(2).optional().describe("1 is unchanged, 2 is +6 dB."),
+      volume: z.number().min(0).max(8).optional().describe("Linear gain: 1 is unchanged, 2 is +6 dB, 4 is +12 dB."),
       opacity: z.number().min(0).max(1).optional(),
       fadeInFrames: frame.optional(),
       fadeOutFrames: frame.optional(),

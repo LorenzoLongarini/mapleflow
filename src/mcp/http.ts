@@ -2,6 +2,7 @@ import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { EditorSession } from "../app/editorSession.js";
 import { ProjectStore } from "../app/projectStore.js";
+import { isLocalRequest } from "../core/localRequests.js";
 import { mapleFlowMcpHost, mapleFlowMcpPort } from "./launch.js";
 import { createMapleFlowMcpServer, type McpServerOptions } from "./server.js";
 
@@ -76,6 +77,10 @@ async function handleRequest(
   host: string,
   options: McpServerOptions
 ): Promise<void> {
+  if (!isLocalRequest(req, host)) {
+    writeJson(res, 403, { error: "MapleFlow only answers requests made from this computer." });
+    return;
+  }
   const requestUrl = new URL(req.url ?? "/", `http://${req.headers.host ?? host}`);
 
   if (requestUrl.pathname === "/.well-known/oauth-protected-resource") {

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -26,10 +27,10 @@ const stdioEntry = path.join(repoRoot, "dist", "src", "cli.js");
 const installer = path.join(repoRoot, "scripts", "install-mcp.mjs");
 
 const expectedTools = [
-  "add_captions", "add_clips", "add_texts", "apply_color", "apply_effect", "clean_audio", "create_folder",
-  "delete_folder", "delete_media", "detect_silence", "export_project", "generate_image", "get_media",
+  "add_captions", "add_clips", "add_texts", "apply_color", "apply_effect", "change_speed", "clean_audio", "create_folder",
+  "delete_folder", "delete_media", "detect_silence", "export_project", "fonts", "generate_image", "get_media",
   "get_timeline", "get_transcript", "group_clips", "import_media", "insert_clips", "inspect_media",
-  "inspect_timeline", "move_clips", "move_to_folder", "presets", "relink_media", "remove_clips",
+  "inspect_timeline", "measure_loudness", "move_clips", "move_to_folder", "presets", "relink_media", "remove_clips",
   "remove_tracks", "rename_folder", "rename_media", "ripple_delete_ranges", "set_clip_properties",
   "set_keyframes", "set_project_settings", "speech_models", "split_clips", "undo", "ungroup_clips"
 ];
@@ -429,7 +430,7 @@ test("presets are saved, listed, used for text styles and applied to the project
 test("preset prompts are offered as commands", async () => {
   await withServer({}, async (client) => {
     const { prompts } = await client.listPrompts();
-    assert.deepEqual(prompts.map((prompt) => prompt.name).sort(), ["new_preset", "use_preset"]);
+    assert.deepEqual(prompts.map((prompt) => prompt.name).sort(), ["edit_preset", "new_preset", "use_preset"]);
     const prompt = await client.getPrompt({ name: "new_preset", arguments: { name: "Shorts" } });
     const content = prompt.messages[0].content;
     assert.ok(content.type === "text" && /called "Shorts"/.test(content.text) && /presets tool/.test(content.text));
@@ -998,4 +999,322 @@ test("the installer registers, re-registers and removes the server and the skill
   } finally {
     await fs.rm(home, { recursive: true, force: true });
   }
+});
+
+test("a preset caption style carries its box, shadow and outline to the captions", async () => {
+  await withUserData(async () => {
+    const store = await ProjectStore.open();
+    await withServer({ store }, async (client) => {
+      const saved = payload(
+        await client.callTool({
+          name: "presets",
+          arguments: {
+            action: "save",
+            preset: {
+              name: "Boxed",
+              textStyles: {
+                caption: {
+                  fontSize: 60,
+                  color: "#101010",
+                  shadow: false,
+                  outline: false,
+                  box: { color: "#f0f0f0", opacity: 0.9, paddingX: 20, paddingY: 8, radius: 10 }
+                }
+              }
+            }
+          }
+        })
+      ) as { textStyles: { caption: { box: Record<string, unknown>; shadow: boolean } } };
+      assert.deepEqual(saved.textStyles.caption.box, { color: "#F0F0F0", opacity: 0.9, paddingX: 20, paddingY: 8, radius: 10 });
+      assert.equal(saved.textStyles.caption.shadow, false);
+
+      payload(
+        await client.callTool({
+          name: "add_captions",
+          arguments: { preset: "boxed", style: "caption", rows: [[0, 1, "ONE"], [1, 2, "TWO"]], box: { radius: 0 } }
+        })
+      );
+      for (const clip of store.timeline.tracks[0].clips) {
+        assert.equal(clip.textStyle?.shadow.enabled, false);
+        assert.equal(clip.textStyle?.border.enabled, false);
+        assert.equal(clip.textStyle?.background.enabled, true);
+        assert.equal(clip.textStyle?.background.color.a, 0.9);
+        assert.equal(clip.textStyle?.background.paddingX, 20);
+        // A box passed with the call replaces the preset's box field by field.
+        assert.equal(clip.textStyle?.background.radius, 0);
+      }
+
+      assert.match(
+        errorText(
+          await client.callTool({
+            name: "presets",
+            arguments: { action: "save", preset: { name: "Bad", textStyles: { caption: { box: { opacity: 3 } } } } }
+          })
+        ),
+        /opacity/
+      );
+    });
+  });
+});
+
+test("word timing puts punctuation and split words back together", async () => {
+  const { joinWordPieces } = await import("../src/media/whisper.js");
+  const row = (start: number, end: number, text: string) => ({ start, end, text });
+  assert.deepEqual(
+    joinWordPieces([
+      row(0, 0.4, "2001"), row(0.4, 0.42, ":"), row(0.5, 0.6, "l'"), row(0.6, 0.8, "ha"), row(0.8, 1.1, " storto"),
+      row(1.1, 1.12, ","), row(1.3, 1.5, "("), row(1.5, 1.8, "forse"), row(1.8, 1.82, ")"), row(1.9, 1.9, "  ")
+    ]),
+    [row(0, 0.42, "2001:"), row(0.5, 0.8, "l'ha"), row(0.8, 1.12, "storto,"), row(1.3, 1.82, "(forse)")]
+  );
+});
+
+test("a preset's folders list the newest recordings and receive the exports", async () => {
+  await withUserData(async () => {
+    const root = await tempDir("folders");
+    const input = path.join(root, "raw");
+    const output = path.join(root, "finished", "reels");
+    await fs.mkdir(input, { recursive: true });
+    for (const [name, daysAgo] of [["old.mp4", 3], ["new.mov", 1], ["notes.txt", 0]] as const) {
+      await fs.writeFile(path.join(input, name), "x");
+      const when = new Date(Date.now() - daysAgo * 86_400_000);
+      await fs.utimes(path.join(input, name), when, when);
+    }
+    const store = await ProjectStore.open();
+    await withServer({ store }, async (client) => {
+      const call = (name: string, args: Record<string, unknown>) => client.callTool({ name, arguments: args });
+      assert.match(
+        errorText(await call("presets", { action: "save", preset: { name: "Bad", folders: { input: "raw" } } })),
+        /full folder path/
+      );
+      payload(
+        await call("presets", {
+          action: "save",
+          preset: {
+            name: "Trips",
+            folders: { input, output },
+            textStyles: { caption: { fontSize: 60 }, title: { fontName: "Georgia" } }
+          }
+        })
+      );
+      const applied = payload(await call("presets", { action: "apply", id: "trips" }));
+      assert.deepEqual(applied.folders, { input, output });
+      assert.deepEqual(
+        (applied.inputFiles as Array<{ path: string }>).map((file) => path.basename(file.path)),
+        ["new.mov", "old.mp4"],
+        "media files only, newest first"
+      );
+      assert.deepEqual(applied.chooseFontFor, ["caption"], "a style without a font is chosen per video");
+
+      // A bare name, and no name at all, both land in the preset's folder, which is created on demand.
+      const named = payload(await call("export_project", { outputPath: "cut.xml" }));
+      assert.equal(named.outputPath, path.join(output, "cut.xml"));
+      const unnamed = payload(await call("export_project", { mode: "fcpxml" }));
+      assert.equal(path.dirname(unnamed.outputPath as string), output);
+      assert.deepEqual((await fs.readdir(output)).sort(), ["cut.xml", path.basename(unnamed.outputPath as string)].sort());
+      // A full path is always respected.
+      const elsewhere = path.join(root, "elsewhere.xml");
+      assert.equal(payload(await call("export_project", { outputPath: elsewhere })).outputPath, elsewhere);
+
+      // A missing input folder is reported without failing the apply.
+      await fs.rm(input, { recursive: true });
+      const again = payload(await call("presets", { action: "apply", id: "trips" }));
+      assert.match(again.inputFolderProblem as string, /does not exist/);
+    });
+    await fs.rm(root, { recursive: true, force: true });
+  });
+});
+
+test("fonts lists what is installed and draws a sheet to choose from", { skip: process.platform !== "win32" }, async () => {
+  const root = await tempDir("font-sheet");
+  await withServer({}, async (client) => {
+    const listed = payload(await client.callTool({ name: "fonts", arguments: { action: "list", query: "arial" } }));
+    assert.ok((listed.fonts as string[]).includes("Arial"), "Arial ships with Windows");
+    assert.ok((listed.fonts as string[]).every((font) => /arial/i.test(font)));
+
+    const outputPath = path.join(root, "sheet.png");
+    const result = await client.callTool({
+      name: "fonts",
+      arguments: { action: "preview", fontNames: ["Arial", "Georgia", "Surely Not Installed"], sample: "Ljubljana, day 1", outputPath }
+    });
+    const preview = payload(result);
+    assert.deepEqual(preview.shown, ["Arial", "Georgia"]);
+    assert.deepEqual(preview.notInstalled, ["Surely Not Installed"]);
+    assert.equal(preview.image, outputPath);
+    assert.equal((result as TextContent).content.filter((block) => block.type === "image").length, 1);
+
+    // One row per font, and the two rows are not the same drawing.
+    const { data, info } = await sharp(outputPath).greyscale().raw().toBuffer({ resolveWithObject: true });
+    assert.equal(info.height % 2, 0);
+    const half = (info.height / 2) * info.width;
+    const top = data.subarray(0, half);
+    const bottom = data.subarray(half);
+    assert.ok(top.some((value) => value > 200) && bottom.some((value) => value > 200), "both rows carry text");
+    assert.notDeepEqual(top, bottom);
+  });
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+test("add_clips without a track finds room, or makes a lane: music under a voice, a cutaway over footage", async () => {
+  const directory = await tempDir("room");
+  const voice = await silentGapWav(directory);
+  const music = path.join(directory, "music.wav");
+  await fs.copyFile(voice, music);
+  const still = await solidImage(directory);
+  const store = await ProjectStore.open();
+  await withServer({ store }, async (client) => {
+    const call = async (name: string, args: Record<string, unknown>) => payload(await client.callTool({ name, arguments: args }));
+    const importOf = async (file: string) => (await call("import_media", { source: { path: file } })).mediaRef as string;
+    const [voiceRef, musicRef, stillRef] = [await importOf(voice), await importOf(music), await importOf(still)];
+    const kinds = () => store.timeline.tracks.map((track) => `${track.type}:${track.clips.length}`);
+
+    await call("add_clips", { entries: [{ mediaRef: voiceRef, startFrame: 0, durationFrames: 60 }] });
+    assert.deepEqual(kinds(), ["audio:1"]);
+
+    // The same range again: a second audio lane below the first, and the result says so.
+    const bed = await call("add_clips", { entries: [{ mediaRef: musicRef, startFrame: 0, durationFrames: 60 }] });
+    assert.deepEqual(kinds(), ["audio:1", "audio:1"]);
+    // Results carry short IDs.
+    assert.ok(store.timeline.tracks[1].id.startsWith((bed.createdTrackIds as string[])[0]));
+    assert.equal((bed.createdTrackIds as string[]).length, 1);
+
+    // Where the first lane is free again, no lane is added.
+    const later = await call("add_clips", { entries: [{ mediaRef: musicRef, startFrame: 60, durationFrames: 30 }] });
+    assert.deepEqual(kinds(), ["audio:2", "audio:1"]);
+    assert.deepEqual(later.createdTrackIds, []);
+
+    // Pictures stack upwards: the cutaway lands on a new top lane.
+    await call("add_clips", { entries: [{ mediaRef: stillRef, startFrame: 0, durationFrames: 60 }] });
+    const cutaway = await call("add_clips", { entries: [{ mediaRef: stillRef, startFrame: 10, durationFrames: 20 }] });
+    assert.deepEqual(kinds(), ["video:1", "video:1", "audio:2", "audio:1"]);
+    assert.ok(store.timeline.tracks[0].id.startsWith((cutaway.createdTrackIds as string[])[0]));
+    assert.equal((cutaway.createdTrackIds as string[]).length, 1);
+    assert.equal(store.timeline.tracks[0].clips[0].startFrame, 10);
+
+    // A named track is a decision: an occupied range there is still refused.
+    assert.match(
+      errorText(await client.callTool({
+        name: "add_clips",
+        arguments: { entries: [{ mediaRef: stillRef, trackIndex: 1, startFrame: 0, durationFrames: 10 }] }
+      })),
+      /overlaps an existing clip/
+    );
+  });
+  await fs.rm(directory, { recursive: true, force: true });
+});
+
+test("the local servers refuse requests that a web page could have made", async () => {
+  const { isLocalRequest } = await import("../src/core/localRequests.js");
+  const request = (headers: Record<string, string>) => ({ headers }) as unknown as http.IncomingMessage;
+  assert.equal(isLocalRequest(request({ host: "127.0.0.1:19789" }), "127.0.0.1"), true, "Claude Code, Codex");
+  assert.equal(isLocalRequest(request({ host: "localhost:19789", origin: "http://localhost:5173" }), "127.0.0.1"), true);
+  assert.equal(isLocalRequest(request({ host: "[::1]:19789" }), "127.0.0.1"), true);
+  assert.equal(isLocalRequest(request({ host: "evil.example:19789" }), "127.0.0.1"), false, "DNS rebinding");
+  assert.equal(isLocalRequest(request({ host: "127.0.0.1:19789", origin: "https://evil.example" }), "127.0.0.1"), false, "a page fetching localhost");
+  assert.equal(isLocalRequest(request({ host: "127.0.0.1:19789", origin: "null" }), "127.0.0.1"), false, "a sandboxed frame");
+  assert.equal(isLocalRequest(request({}), "127.0.0.1"), false);
+  assert.equal(isLocalRequest(request({ host: "192.168.1.20:19789" }), "0.0.0.0"), true, "serving the network was the user's choice");
+
+  // And on the wire: the same endpoint answers a local client and turns the page away.
+  const server = await startMapleFlowMcpHttpServer({ port: 0 });
+  const status = (headers: Record<string, string>) =>
+    new Promise<number>((resolve, reject) => {
+      const url = new URL(server.url);
+      const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+      const outgoing = http.request(
+        {
+          host: url.hostname,
+          port: url.port,
+          path: url.pathname,
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json, text/event-stream",
+            "Content-Length": Buffer.byteLength(body),
+            ...headers
+          }
+        },
+        (response) => {
+          response.resume();
+          response.on("end", () => resolve(response.statusCode ?? 0));
+        }
+      );
+      outgoing.on("error", reject);
+      outgoing.end(body);
+    });
+  try {
+    assert.equal(await status({}), 200);
+    assert.equal(await status({ Host: "evil.example" }), 403);
+    assert.equal(await status({ Origin: "https://evil.example" }), 403);
+  } finally {
+    await server.close();
+  }
+});
+
+test("whisper gets one thread per physical core, within sensible bounds", async () => {
+  const { whisperThreads } = await import("../src/media/whisperServer.js");
+  assert.equal(whisperThreads(4), 4);
+  assert.equal(whisperThreads(8), 4);
+  assert.equal(whisperThreads(16), 8);
+  assert.equal(whisperThreads(32), 16);
+  assert.equal(whisperThreads(128), 16);
+});
+
+test("change_speed plays the whole edit faster, and undo brings the old pace back", async () => {
+  const directory = await tempDir("speed");
+  const voice = await silentGapWav(directory);
+  const store = await ProjectStore.open();
+  await withServer({ store }, async (client) => {
+    const call = async (name: string, args: Record<string, unknown>) => payload(await client.callTool({ name, arguments: args }));
+    const voiceRef = (await call("import_media", { source: { path: voice } })).mediaRef as string;
+    await call("add_clips", { entries: [{ mediaRef: voiceRef, startFrame: 0, durationFrames: 33 }] });
+
+    const faster = await call("change_speed", { factor: 1.1 });
+    assert.equal(faster.totalFramesBefore, 33);
+    assert.equal(faster.totalFrames, 30);
+    assert.equal(store.timeline.tracks[0].clips[0].speed, 1.1);
+
+    await call("undo", {});
+    assert.equal(store.timeline.tracks[0].clips[0].durationFrames, 33);
+    assert.equal(store.timeline.tracks[0].clips[0].speed, 1);
+  });
+  await fs.rm(directory, { recursive: true, force: true });
+});
+
+test("measure_loudness reads what a clip plays, so a quiet voice can be raised by the right amount", async () => {
+  const { parseLoudness } = await import("../src/media/loudness.js");
+  assert.deepEqual(
+    parseLoudness("Summary:\n\n  Integrated loudness:\n    I:         -27.4 LUFS\n    Threshold: -37.4 LUFS\n\n  Sample peak:\n    Peak:       -9.1 dBFS\n"),
+    { loudnessLufs: -27.4, peakDb: -9.1 }
+  );
+  assert.deepEqual(parseLoudness("Summary:\n    I:         -70.0 LUFS\n  Sample peak:\n    Peak:       -inf dBFS\n"), {}, "silence has no reading");
+
+  const directory = await tempDir("loudness");
+  const tone = path.join(directory, "tone.wav");
+  await execFileAsync(ffmpegBinary(), ["-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=3", tone]);
+  const store = await ProjectStore.open();
+  await withServer({ store }, async (client) => {
+    const call = async (name: string, args: Record<string, unknown>) => payload(await client.callTool({ name, arguments: args }));
+    const toneRef = (await call("import_media", { source: { path: tone } })).mediaRef as string;
+    const added = await call("add_clips", { entries: [{ mediaRef: toneRef, startFrame: 0, durationFrames: 60 }] });
+    const clipId = (added.addedClipIds as string[])[0];
+    const reading = async () => ((await call("measure_loudness", { clipIds: [clipId] })).clips as Array<[string, number, number]>)[0];
+
+    const [, loudness, peak] = await reading();
+    assert.ok(loudness < -10 && loudness > -30, `a plain tone, got ${loudness} LUFS`);
+    // The tone is an eighth of full scale (-18 dBFS); a mono source loses 3 dB on each of the two speakers.
+    assert.ok(Math.abs(peak - -21.07) < 0.3, `got ${peak} dBFS`);
+
+    // +12 dB is four times the gain: more than the old limit of two allowed.
+    await call("set_clip_properties", { clipIds: [clipId], volume: 4 });
+    const [, louder, louderPeak] = await reading();
+    assert.ok(Math.abs(louder - loudness - 12.04) < 0.3, `12 dB louder, got ${louder - loudness}`);
+    assert.ok(Math.abs(louderPeak - peak - 12.04) < 0.3);
+
+    assert.match(
+      errorText(await client.callTool({ name: "set_clip_properties", arguments: { clipIds: [clipId], volume: 9 } })),
+      /volume|8/
+    );
+  });
+  await fs.rm(directory, { recursive: true, force: true });
 });

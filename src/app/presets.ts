@@ -18,7 +18,16 @@ export interface Preset {
   textStyles?: Record<string, TextStylePreset>;
   /** How tight dead-air cuts are for this kind of video; detect_silence starts from these. */
   silence?: SilenceSettings;
+  /** Where this kind of video is found and where the finished one goes. */
+  folders?: PresetFolders;
   rules?: string[];
+}
+
+export interface PresetFolders {
+  /** Folder the raw recordings are in. */
+  input?: string;
+  /** Folder exports go to. */
+  output?: string;
 }
 
 export interface ProjectFormat {
@@ -33,6 +42,11 @@ export interface TextStylePreset {
   fontSize?: number;
   color?: string;
   alignment?: "left" | "center" | "right";
+  /** Box behind the text: colour, opacity 0-1, padding and corner radius in pixels. */
+  box?: false | { color?: string; opacity?: number; paddingX?: number; paddingY?: number; radius?: number };
+  shadow?: boolean;
+  /** Outline colour, or false for none. */
+  outline?: false | string;
   transform?: { centerX?: number; centerY?: number; width?: number; height?: number; rotation?: number };
 }
 
@@ -112,6 +126,47 @@ export function presetTextStyle(preset: StoredPreset, styleName: string): TextSt
   return style;
 }
 
+export interface InputFile {
+  path: string;
+  megabytes: number;
+  /** Day the file was last written, as YYYY-MM-DD. */
+  modified: string;
+}
+
+const inputFileTypes = /\.(mp4|mov|mkv|webm|avi|m4v|mts|mp3|wav|m4a|aac|flac|ogg|jpe?g|png|webp|heic)$/i;
+
+/**
+ * The media files in a preset's input folder, newest first: what the user
+ * most likely wants to edit next. Subfolders are not searched.
+ */
+export async function listInputFiles(folder: string, limit = 30): Promise<{ files: InputFile[]; more: number }> {
+  let entries;
+  try {
+    entries = await fs.readdir(folder, { withFileTypes: true });
+  } catch (error) {
+    if (isNotFound(error)) throw new PresetError(`The preset's input folder does not exist: ${folder}`);
+    throw error;
+  }
+  const files: Array<InputFile & { time: number }> = [];
+  for (const entry of entries) {
+    if (!entry.isFile() || !inputFileTypes.test(entry.name)) continue;
+    const filePath = path.join(folder, entry.name);
+    const stat = await fs.stat(filePath).catch(() => undefined);
+    if (!stat) continue;
+    files.push({
+      path: filePath,
+      megabytes: Math.round(stat.size / 104_857.6) / 10,
+      modified: stat.mtime.toISOString().slice(0, 10),
+      time: stat.mtimeMs
+    });
+  }
+  files.sort((a, b) => b.time - a.time);
+  return {
+    files: files.slice(0, limit).map(({ time: _time, ...file }) => file),
+    more: Math.max(0, files.length - limit)
+  };
+}
+
 function normalizePreset(input: unknown): Preset {
   const source = record(input, "preset");
   const name = typeof source.name === "string" ? source.name.trim() : "";
@@ -144,6 +199,20 @@ function normalizePreset(input: unknown): Preset {
   if (source.silence !== undefined) {
     const silence = normalizeSilence(record(source.silence, "silence"));
     if (Object.keys(silence).length > 0) preset.silence = silence;
+  }
+
+  if (source.folders !== undefined) {
+    const input = record(source.folders, "folders");
+    const folders: PresetFolders = {};
+    for (const key of ["input", "output"] as const) {
+      if (input[key] === undefined) continue;
+      const folder = typeof input[key] === "string" ? input[key].trim() : "";
+      if (!folder || !path.isAbsolute(folder)) {
+        throw new PresetError(`folders.${key} must be a full folder path such as C:\\Users\\me\\Videos\\Raw.`);
+      }
+      folders[key] = path.normalize(folder);
+    }
+    if (Object.keys(folders).length > 0) preset.folders = folders;
   }
 
   if (source.rules !== undefined) {
@@ -198,6 +267,33 @@ function normalizeTextStyle(input: unknown, label: string): TextStylePreset {
       throw new PresetError(`${label}.alignment must be left, center or right.`);
     }
     style.alignment = source.alignment;
+  }
+  if (source.shadow !== undefined) {
+    if (typeof source.shadow !== "boolean") throw new PresetError(`${label}.shadow must be true or false.`);
+    style.shadow = source.shadow;
+  }
+  if (source.outline !== undefined) {
+    style.outline = source.outline === false ? false : hexColor(source.outline, `${label}.outline`);
+  }
+  if (source.box !== undefined) {
+    if (source.box === false) {
+      style.box = false;
+    } else {
+      const box = record(source.box, `${label}.box`);
+      const normalized: Exclude<TextStylePreset["box"], false | undefined> = {};
+      if (box.color !== undefined) normalized.color = hexColor(box.color, `${label}.box.color`);
+      for (const key of ["opacity", "paddingX", "paddingY", "radius"] as const) {
+        if (box[key] === undefined) continue;
+        const limit = key === "opacity" ? 1 : Number.POSITIVE_INFINITY;
+        if (typeof box[key] !== "number" || !Number.isFinite(box[key]) || box[key] < 0 || box[key] > limit) {
+          throw new PresetError(
+            key === "opacity" ? `${label}.box.opacity must be between 0 and 1.` : `${label}.box.${key} must be zero or more pixels.`
+          );
+        }
+        normalized[key] = box[key];
+      }
+      style.box = normalized;
+    }
   }
   if (source.transform !== undefined) {
     const transform = record(source.transform, `${label}.transform`);

@@ -285,7 +285,7 @@ export function initInspectorControls() {
   });
 
   $("clip-volume").addEventListener("input", () => {
-    const volume = clamp((Number($("clip-volume").value) || 0) / 100, 0, 2);
+    const volume = clamp((Number($("clip-volume").value) || 0) / 100, 0, 8);
     const clipIds = inspectorVolumeTargetIds();
     for (const clipId of clipIds) {
       const clip = findClip(clipId);

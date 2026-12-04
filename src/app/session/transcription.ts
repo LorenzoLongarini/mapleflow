@@ -25,6 +25,8 @@ export class Transcriber {
     const language = optionalString(args.language, "language");
     const startSeconds = optionalNumber(args.startSeconds, "startSeconds");
     const durationSeconds = optionalNumber(args.durationSeconds, "durationSeconds");
+    if (args.words !== undefined && typeof args.words !== "boolean") throw new ToolError("words must be true or false");
+    const words = args.words === true;
     if (startSeconds !== undefined && startSeconds < 0) throw new ToolError("startSeconds must be >= 0");
     if (durationSeconds !== undefined && durationSeconds <= 0) throw new ToolError("durationSeconds must be > 0");
     const startedAt = Date.now();
@@ -77,7 +79,7 @@ export class Transcriber {
       const result = await transcribeWithWhisper(
         filePath,
         language,
-        preparedTimelineMix ? {} : { startSeconds: effectiveStartSeconds, durationSeconds: effectiveDurationSeconds },
+        preparedTimelineMix ? { words } : { startSeconds: effectiveStartSeconds, durationSeconds: effectiveDurationSeconds, words },
         settings,
         (completed, total, message) => {
           const percent = 15 + Math.round((completed / Math.max(1, total)) * 80);

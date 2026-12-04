@@ -15,6 +15,7 @@ import {
   renderBox,
   scaleToFitFilter,
   timelineBackgroundColor,
+  transparentCanvasSource,
   visualCropFilter,
   visualEffectsFilter
 } from "./filters.js";
@@ -83,7 +84,13 @@ export async function renderCompositeTimelineVideo(
     progress(0.97, "Finalizing");
     if (exportFormat === "mp4") {
       if (audioPath) {
-        await runFfmpeg(["-y", "-i", videoOnlyPath, "-i", audioPath, "-c:v", "copy", "-c:a", "copy", "-shortest", outputPath], {
+        // The mix is already as long as the timeline. "-shortest" on copied
+        // streams stops at the audio's last packet in decode order, which
+        // drops the final reordered frames of the picture.
+        await runFfmpeg([
+          "-y", "-i", videoOnlyPath, "-i", audioPath,
+          "-c:v", "copy", "-c:a", "copy", "-t", String(totalFrames / timeline.fps), outputPath
+        ], {
           timeoutMs: exportTimeoutMs(timeline, totalFrames), signal
         });
       } else {
@@ -242,7 +249,7 @@ async function renderVisualSegment(
     if (clip.mediaType === "text") {
       args.push(
         "-f", "lavfi", "-t", String(segDuration), "-i",
-        `color=c=black@0.0:s=${timeline.width}x${timeline.height}:r=${timeline.fps}:d=${segDuration}`
+        transparentCanvasSource(timeline.width, timeline.height, `r=${timeline.fps}:d=${segDuration}`)
       );
       visualLayers.push({ clip, inputIdx: inputCount++ });
       continue;

@@ -23,7 +23,7 @@ import {
 } from "./previewTransform.js";
 import { state } from "./state.js";
 import { textStyleUi } from "./text.js";
-import { applyFontCss, clamp, rgbaCss, roundUi } from "./util.js";
+import { applyFontCss, canvasPx, clamp, rgbaCss, roundUi } from "./util.js";
 
 export function canReusePreviewLayer(layer, nextClip, nextTrackIndex) {
   if (clipMediaType(nextClip) !== "video" || Number(layer.dataset.trackIndex) !== nextTrackIndex) return false;
@@ -293,13 +293,24 @@ function updatePreviewTextLayer(text, clip) {
   text.dataset.styleSignature = signature;
   text.textContent = content;
   applyFontCss(text, style.fontName);
-  text.style.fontSize = `${Math.max(6, style.fontSize * style.fontScale)}px`;
+  text.style.fontSize = canvasPx(Math.max(6, style.fontSize * style.fontScale));
   text.style.color = rgbaCss(style.color);
   text.style.textAlign = style.alignment;
   text.style.justifyContent = style.alignment === "left" ? "flex-start" : style.alignment === "right" ? "flex-end" : "center";
   text.style.textShadow = style.shadow.enabled
-    ? `${style.shadow.offsetX}px ${style.shadow.offsetY}px ${style.shadow.blur}px ${rgbaCss(style.shadow.color)}`
+    ? `${canvasPx(style.shadow.offsetX)} ${canvasPx(style.shadow.offsetY)} ${canvasPx(style.shadow.blur)} ${rgbaCss(style.shadow.color)}`
     : "none";
-  text.style.background = style.background.enabled ? rgbaCss(style.background.color) : "transparent";
-  text.style.border = style.border.enabled ? `1px solid ${rgbaCss(style.border.color)}` : "0";
+  // A box hugs the text, as the export draws it, instead of filling the whole layer.
+  const boxed = style.background.enabled;
+  text.classList.toggle("boxed", boxed);
+  text.parentElement?.classList.toggle("has-text-box", boxed);
+  if (text.parentElement) text.parentElement.dataset.textAlign = style.alignment;
+  text.style.background = boxed ? rgbaCss(style.background.color) : "transparent";
+  text.style.padding = boxed ? `${canvasPx(style.background.paddingY)} ${canvasPx(style.background.paddingX)}` : "";
+  text.style.borderRadius = boxed ? canvasPx(style.background.radius) : "";
+  // The export outlines the letters two canvas pixels wide. A CSS stroke is
+  // centred on the edge of each letter, so it is twice as wide and painted
+  // under the fill.
+  text.style.webkitTextStroke = style.border.enabled ? `${canvasPx(4)} ${rgbaCss(style.border.color)}` : "0";
+  text.style.paintOrder = "stroke fill";
 }

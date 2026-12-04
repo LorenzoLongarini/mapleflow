@@ -251,7 +251,7 @@ test("a cached waveform is reported with the same media type as a fresh one", as
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "mapleflow-session-waveform-cache-"));
   try {
     const audioPath = path.join(root, "tone.wav");
-    await execFileAsync("ffmpeg", ["-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", audioPath]);
+    await execFileAsync(ffmpegBinary(), ["-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", audioPath]);
     const store = await ProjectStore.open(path.join(root, "Waveform.mapleflow"), { createIfMissing: true });
     const session = new EditorSession(store);
     const imported = await session.importMedia({ source: { path: audioPath } });
@@ -272,7 +272,7 @@ test("the thumbnail cache only answers thumbnail requests", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "mapleflow-session-thumb-cache-"));
   try {
     const videoPath = path.join(root, "clip.mp4");
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=10:duration=3", "-pix_fmt", "yuv420p", videoPath
     ]);
     const store = await ProjectStore.open(path.join(root, "Thumbs.mapleflow"), { createIfMissing: true });

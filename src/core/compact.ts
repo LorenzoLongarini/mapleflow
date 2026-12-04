@@ -271,7 +271,13 @@ function compactTextStyle(style: TextStyle): Record<string, unknown> {
     };
   }
 
-  if (style.background.enabled) result.background = { enabled: true, color: compactRgba(style.background.color) };
+  if (style.background.enabled) {
+    const box: Record<string, unknown> = { enabled: true, color: compactRgba(style.background.color) };
+    if (style.background.paddingX) box.paddingX = r3(style.background.paddingX);
+    if (style.background.paddingY) box.paddingY = r3(style.background.paddingY);
+    if (style.background.radius) box.radius = r3(style.background.radius);
+    result.background = box;
+  }
   if (style.border.enabled) result.border = { enabled: true, color: compactRgba(style.border.color) };
 
   return result;

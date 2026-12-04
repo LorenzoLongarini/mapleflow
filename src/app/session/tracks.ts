@@ -1,7 +1,9 @@
 import { ToolError } from "../../core/errors.js";
+import { retimeTimeline } from "../../core/retime.js";
+import { timelineTotalFrames } from "../../core/timeline.js";
 import { expandLinkedClipIds, requireTrackIndex } from "../../core/tracks.js";
 import { createTrack, type ClipType } from "../../core/types.js";
-import { assertPositive, clipTypeValue, intValue, numberArray, objectArray, optionalInt, stringValue } from "./args.js";
+import { assertPositive, clipTypeValue, intValue, numberArray, numberValue, objectArray, optionalInt, stringValue } from "./args.js";
 import type { SessionContext } from "./context.js";
 
 export async function setProjectSettings(ctx: SessionContext, args: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -30,6 +32,19 @@ export async function setProjectSettings(ctx: SessionContext, args: Record<strin
       backgroundColor: timeline.backgroundColor,
       settingsConfigured: timeline.settingsConfigured
     };
+  });
+}
+
+export async function changeSpeed(ctx: SessionContext, args: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const factor = numberValue(args.factor, "factor");
+  if (factor < 0.25 || factor > 4) throw new ToolError("factor must be between 0.25 and 4");
+  return ctx.edit("Change Speed", () => {
+    const timeline = structuredClone(ctx.timeline);
+    const totalFramesBefore = timelineTotalFrames(timeline);
+    if (totalFramesBefore === 0) throw new ToolError("The timeline is empty.");
+    retimeTimeline(timeline, factor);
+    ctx.replaceTimeline(timeline);
+    return { factor, totalFramesBefore, totalFrames: timelineTotalFrames(timeline) };
   });
 }
 

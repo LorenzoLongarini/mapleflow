@@ -13,6 +13,8 @@ export interface TranscriptRequest {
   language?: string;
   endpoint: string;
   model: string;
+  /** One segment per spoken word instead of one per phrase. */
+  words?: boolean;
 }
 
 /**
@@ -40,7 +42,9 @@ export async function transcriptCachePath(request: TranscriptRequest): Promise<s
         request.durationSeconds ?? null,
         request.language ?? null,
         request.endpoint,
-        request.model
+        request.model,
+        // Appended only for word timing, so phrase transcripts cached earlier stay valid.
+        ...(request.words ? ["words"] : [])
       ])
     )
     .digest("hex");

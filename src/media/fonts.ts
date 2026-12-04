@@ -35,6 +35,20 @@ export function parseFontName(fontName: string): FontRequest {
  */
 export function parseFontRegistry(output: string, fontsDirectory: string): Map<string, string> {
   const fonts = new Map<string, string>();
+  for (const { face, file } of registeredFaces(output, fontsDirectory)) {
+    const key = faceKey(face);
+    if (key && !fonts.has(key)) fonts.set(key, file);
+  }
+  return fonts;
+}
+
+/** The face names in the output of `reg query`, as Windows shows them: "Georgia", "Arial Bold". */
+export function parseFontNames(output: string, fontsDirectory: string): string[] {
+  return registeredFaces(output, fontsDirectory).map(({ face }) => face.trim()).filter(Boolean);
+}
+
+function registeredFaces(output: string, fontsDirectory: string): Array<{ face: string; file: string }> {
+  const faces: Array<{ face: string; file: string }> = [];
   for (const line of output.split(/\r?\n/)) {
     const match = line.match(/^\s+(.+?)\s+REG_SZ\s+(.+?)\s*$/);
     if (!match) continue;
@@ -42,11 +56,10 @@ export function parseFontRegistry(output: string, fontsDirectory: string): Map<s
     if (!/\.(ttf|otf|ttc)$/i.test(file)) continue;
     // "Cambria & Cambria Math (TrueType)" registers two faces in one file.
     for (const face of match[1].replace(/\s*\((?:TrueType|OpenType)\)\s*$/i, "").split(" & ")) {
-      const key = faceKey(face);
-      if (key && !fonts.has(key)) fonts.set(key, file);
+      faces.push({ face, file });
     }
   }
-  return fonts;
+  return faces;
 }
 
 /** The file for a font request among the registered faces, or undefined. */
@@ -67,12 +80,21 @@ function faceKey(face: string): string {
   return face.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-let installedFonts: Promise<Map<string, string>> | undefined;
+interface InstalledFonts {
+  files: Map<string, string>;
+  names: string[];
+}
 
-function readInstalledFonts(): Promise<Map<string, string>> {
+let installedFonts: Promise<InstalledFonts> | undefined;
+
+function fontsDirectory(): string {
+  return path.join(process.env.SystemRoot ?? "C:/Windows", "Fonts");
+}
+
+function readInstalledFonts(): Promise<InstalledFonts> {
   installedFonts ??= (async () => {
-    const fontsDirectory = path.join(process.env.SystemRoot ?? "C:/Windows", "Fonts");
-    const fonts = new Map<string, string>();
+    const files = new Map<string, string>();
+    const names = new Map<string, string>();
     // Per-user fonts first: a font the user installed is one they chose.
     for (const hive of ["HKCU", "HKLM"]) {
       try {
@@ -81,31 +103,52 @@ function readInstalledFonts(): Promise<Map<string, string>> {
           ["query", `${hive}\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts`],
           { windowsHide: true, timeout: 15_000, maxBuffer: 8 * 1024 * 1024 }
         );
-        for (const [face, file] of parseFontRegistry(stdout, fontsDirectory)) {
-          if (!fonts.has(face)) fonts.set(face, file);
+        for (const [face, file] of parseFontRegistry(stdout, fontsDirectory())) {
+          if (!files.has(face)) files.set(face, file);
+        }
+        for (const name of parseFontNames(stdout, fontsDirectory())) {
+          if (!names.has(faceKey(name))) names.set(faceKey(name), name);
         }
       } catch {
         // A missing key only means no fonts are registered there.
       }
     }
-    return fonts;
+    return { files, names: [...names.values()].sort((a, b) => a.localeCompare(b)) };
   })();
   return installedFonts;
+}
+
+/**
+ * The fonts a text style can name, as Windows lists them. A font installed
+ * while MapleFlow is running appears after `refresh`.
+ */
+export async function listInstalledFonts(options: { refresh?: boolean } = {}): Promise<string[]> {
+  if (process.platform !== "win32") return [];
+  if (options.refresh) installedFonts = undefined;
+  return (await readInstalledFonts()).names;
 }
 
 /**
  * The font file FFmpeg should draw a text style with on Windows: the requested
  * font when it is installed, otherwise the fonts the editor preview falls back
  * to, in the same order. Undefined on other systems, where FFmpeg resolves
- * names through fontconfig.
+ * names through fontconfig. With `fallback: false` only the requested font
+ * counts, which is how a caller learns that it is not installed.
  */
-export async function resolveFontFile(fontName: string | undefined): Promise<string | undefined> {
+export async function resolveFontFile(
+  fontName: string | undefined,
+  options: { fallback?: boolean } = {}
+): Promise<string | undefined> {
   if (process.platform !== "win32") return undefined;
-  const fonts = await readInstalledFonts();
+  const { files: fonts } = await readInstalledFonts();
   const requests: FontRequest[] = [
     ...(fontName ? [parseFontName(fontName)] : []),
-    { family: "Segoe UI", bold: false, italic: false },
-    { family: "Arial", bold: false, italic: false }
+    ...(options.fallback === false
+      ? []
+      : [
+          { family: "Segoe UI", bold: false, italic: false },
+          { family: "Arial", bold: false, italic: false }
+        ])
   ];
   for (const request of requests) {
     const file = findFontFile(fonts, request);

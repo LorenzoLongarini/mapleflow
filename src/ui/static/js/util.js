@@ -23,13 +23,23 @@ export function roundUi(value) {
   return Number(value).toFixed(3).replace(/\.?0+$/, "");
 }
 
+/**
+ * A length given in pixels of the project canvas, as CSS inside the monitor.
+ * The monitor is smaller than the canvas, so text sizes, paddings and offsets
+ * shrink with it; `--canvas-px` is the size of one canvas pixel on screen.
+ */
+export function canvasPx(value) {
+  return `calc(var(--canvas-px, 1px) * ${roundUi(value)})`;
+}
+
 export function rgbaUi(value, fallback) {
   const color = value ?? fallback;
   return {
     r: Number(color.r ?? fallback.r),
     g: Number(color.g ?? fallback.g),
     b: Number(color.b ?? fallback.b),
-    a: Number(color.a ?? fallback.a)
+    // The timeline leaves out an alpha of 1, so a colour without one is opaque.
+    a: Number(color.a ?? (value ? 1 : fallback.a))
   };
 }
 

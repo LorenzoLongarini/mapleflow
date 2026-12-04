@@ -486,6 +486,17 @@ async function run() {
     await setValue("#text-size", 64, ["input"]);
     await waitForTimeline((current) => current.tracks.some((track) => track.clips.some((clip) => clip.textContent === "Hello smoke" && clip.textStyle?.fontSize === 64)), "font size saved");
     await settle();
+    // The monitor is smaller than the canvas: 64 canvas pixels must be drawn
+    // at the monitor's scale, or the preview shows text larger than the export.
+    const drawn = await page(`
+      const stage = document.querySelector("#preview .preview-stage");
+      const layer = stage.querySelector(".preview-text-layer");
+      return { fontSize: parseFloat(getComputedStyle(layer).fontSize), stageWidth: stage.getBoundingClientRect().width };
+    `);
+    const expectedFontSize = 64 * drawn.stageWidth / (await timeline()).width;
+    if (Math.abs(drawn.fontSize - expectedFontSize) > 0.75) {
+      throw new Error(`preview text is ${drawn.fontSize}px on a ${drawn.stageWidth}px monitor, expected about ${expectedFontSize.toFixed(1)}px`);
+    }
     await page(`document.querySelector('[data-text-align="left"]').click();`);
     await waitForTimeline((current) => current.tracks.some((track) => track.clips.some((clip) => clip.textStyle?.alignment === "left")), "alignment saved");
     await settle();

@@ -16,7 +16,7 @@ import {
   sortTrack,
   trackRangeIsFree
 } from "../../core/tracks.js";
-import { createTrack, createTransform, type Timeline } from "../../core/types.js";
+import { createTrack, createTransform, type ClipType, type Timeline } from "../../core/types.js";
 import {
   arrayValue,
   assertNonNegative,
@@ -43,7 +43,6 @@ export async function addClips(ctx: SessionContext, args: Record<string, unknown
 
   return ctx.edit("Add Clips", () => {
     const timeline = structuredClone(ctx.timeline);
-    const createdTracks: string[] = [];
     // A new project has no tracks at all, so the lane an entry needs has to be
     // created here whether or not the caller named an index: an explicit
     // trackIndex 0 on an empty timeline means "the first lane", not "a lane
@@ -53,11 +52,9 @@ export async function addClips(ctx: SessionContext, args: Record<string, unknown
     const needsVisual = entries.some((entry) => ctx.asset(stringValue(entry.mediaRef, "mediaRef")).type !== "audio");
     if (needsVisual && !hasCompatibleTrack(timeline, "video")) {
       timeline.tracks.unshift(createTrack({ type: "video" }));
-      createdTracks.push(timeline.tracks[0].id);
     }
     if (needsAudio && !hasCompatibleTrack(timeline, "audio")) {
       timeline.tracks.unshift(createTrack({ type: "audio" }));
-      createdTracks.push(timeline.tracks[0].id);
     }
 
     const added: string[] = [];
@@ -73,7 +70,9 @@ export async function addClips(ctx: SessionContext, args: Record<string, unknown
       assertNonNegative(trimEndFrame, `entries[${index}].trimEndFrame`);
 
       const trackIndex = entry.trackIndex === undefined
-        ? firstCompatibleTrackIndex(timeline, asset.type)
+        ? entry.overwrite === true
+          ? firstCompatibleTrackIndex(timeline, asset.type)
+          : trackWithRoom(timeline, asset.type, startFrame, durationFrames)
         : intValue(entry.trackIndex, `entries[${index}].trackIndex`);
       requireCompatibleTrack(timeline, trackIndex, asset.type, `entries[${index}].trackIndex`);
 
@@ -105,9 +104,35 @@ export async function addClips(ctx: SessionContext, args: Record<string, unknown
       added.push(...placed);
     }
 
+    // Lanes can also appear while placing: one for a clip that found no room,
+    // one for the sound of a video. All of them renumber the tracks.
+    const before = new Set(ctx.timeline.tracks.map((track) => track.id));
+    const created = timeline.tracks.filter((track) => !before.has(track.id)).map((track) => track.id);
     ctx.replaceTimeline(timeline);
-    return { addedClipIds: added, createdTrackIds: createdTracks, totalFrames: timelineTotalFrames(timeline) };
+    return { addedClipIds: added, createdTrackIds: created, totalFrames: timelineTotalFrames(timeline) };
   });
+}
+
+/**
+ * The track a clip goes on when the caller names none: the first of its own
+ * kind with the range free, then any compatible one, and failing that a new
+ * track. Music under a voice and a cutaway over footage both need a second
+ * lane, and a caller that only says "put this here" should get one.
+ * New audio lanes go below the others, new picture lanes on top.
+ */
+function trackWithRoom(timeline: Timeline, clipType: ClipType, startFrame: number, durationFrames: number): number {
+  const free = (wanted: (trackType: ClipType) => boolean) =>
+    timeline.tracks.findIndex((track) => wanted(track.type) && trackRangeIsFree(track, startFrame, durationFrames));
+  const sameKind = free((trackType) => trackType === clipType);
+  if (sameKind >= 0) return sameKind;
+  const compatible = free((trackType) => isCompatible(clipType, trackType));
+  if (compatible >= 0) return compatible;
+  if (clipType === "audio") {
+    timeline.tracks.push(createTrack({ type: "audio" }));
+    return timeline.tracks.length - 1;
+  }
+  timeline.tracks.unshift(createTrack({ type: "video" }));
+  return 0;
 }
 
 export async function insertClips(ctx: SessionContext, args: Record<string, unknown>): Promise<Record<string, unknown>> {

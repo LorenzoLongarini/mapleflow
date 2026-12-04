@@ -13,6 +13,7 @@ import { projectConstants } from "../src/core/constants.js";
 import { opacityAt } from "../src/core/timeline.js";
 import { createMediaManifest } from "../src/core/types.js";
 import { startMapleFlowMcpHttpServer } from "../src/mcp/http.js";
+import { ffmpegBinary, ffprobeBinary } from "../src/media/binaries.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -573,7 +574,7 @@ test("editor session inspects media previews and exports video with FFmpeg", asy
   const imagePath = path.join(root, "still.png");
   const videoPath = path.join(root, "render.mp4");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y",
       "-f",
       "lavfi",
@@ -629,7 +630,7 @@ test("editor session exports composited text over visual layers", async () => {
   const imagePath = path.join(root, "black.png");
   const videoPath = path.join(root, "text-render.mp4");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y",
       "-f",
       "lavfi",
@@ -667,7 +668,7 @@ test("editor session exports linked source audio in video renders", async () => 
   const videoPath = path.join(root, "audio-render.mp4");
   const mutedVideoPath = path.join(root, "muted-audio-render.mp4");
   try {
-    await execFileAsync("ffmpeg", [
+    await execFileAsync(ffmpegBinary(), [
       "-y",
       "-f",
       "lavfi",
@@ -712,8 +713,8 @@ test("editor session reports offline media and can relink it", async () => {
   const firstPath = path.join(root, "first.png");
   const secondPath = path.join(root, "second.png");
   try {
-    await execFileAsync("ffmpeg", ["-y", "-f", "lavfi", "-i", "color=c=red:s=32x32:d=1", "-frames:v", "1", firstPath]);
-    await execFileAsync("ffmpeg", ["-y", "-f", "lavfi", "-i", "color=c=green:s=32x32:d=1", "-frames:v", "1", secondPath]);
+    await execFileAsync(ffmpegBinary(), ["-y", "-f", "lavfi", "-i", "color=c=red:s=32x32:d=1", "-frames:v", "1", firstPath]);
+    await execFileAsync(ffmpegBinary(), ["-y", "-f", "lavfi", "-i", "color=c=green:s=32x32:d=1", "-frames:v", "1", secondPath]);
 
     const store = await ProjectStore.open();
     const session = new EditorSession(store);
@@ -786,7 +787,7 @@ test("MCP add_clips mutates the shared Windows editor session", async () => {
 });
 
 async function averageFrameRgb(videoPath: string): Promise<number> {
-  const result = await execFileAsync("ffmpeg", [
+  const result = await execFileAsync(ffmpegBinary(), [
     "-v",
     "error",
     "-i",
@@ -804,7 +805,7 @@ async function averageFrameRgb(videoPath: string): Promise<number> {
 }
 
 async function exportedVideoHasAudio(videoPath: string): Promise<boolean> {
-  const result = await execFileAsync("ffprobe", [
+  const result = await execFileAsync(ffprobeBinary(), [
     "-v",
     "error",
     "-select_streams",

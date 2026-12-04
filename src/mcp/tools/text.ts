@@ -84,5 +84,11 @@ function withStyle(target: ToolArgs, style: TextStylePreset | undefined): ToolAr
   if (style.transform || target.transform) {
     merged.transform = { ...style.transform, ...(target.transform as object | undefined) };
   }
+  // A box passed with the call adjusts the preset's box; `false` removes it.
+  if (isRecord(style.box) && isRecord(target.box)) merged.box = { ...style.box, ...target.box };
   return merged;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

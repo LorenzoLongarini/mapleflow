@@ -9,13 +9,22 @@ import { round } from "./run.js";
 
 const execFileAsync = promisify(execFile);
 
-let drawtextSupport: Promise<boolean> | undefined;
+/**
+ * What the FFmpeg in use can do with drawtext: nothing, the basics, or also
+ * placing text by the font's line metrics (FFmpeg 6.1 and later).
+ */
+type DrawtextSupport = "none" | "basic" | "font-metrics";
 
-function ffmpegSupportsDrawtext(): Promise<boolean> {
-  drawtextSupport ??= execFileAsync(ffmpegBinary(), ["-hide_banner", "-filters"], { windowsHide: true, timeout: 15_000, maxBuffer: 4 * 1024 * 1024 })
-    .then(({ stdout }) => / drawtext /.test(stdout))
-    .catch(() => false);
-  return drawtextSupport;
+let drawtextSupport: Promise<DrawtextSupport> | undefined;
+
+async function ffmpegSupportsDrawtext(): Promise<boolean> {
+  drawtextSupport ??= execFileAsync(ffmpegBinary(), ["-hide_banner", "-h", "filter=drawtext"], { windowsHide: true, timeout: 15_000, maxBuffer: 4 * 1024 * 1024 })
+    .then(({ stdout }): DrawtextSupport => {
+      if (!/\bfontsize\b/.test(stdout)) return "none";
+      return /\by_align\b/.test(stdout) ? "font-metrics" : "basic";
+    })
+    .catch((): DrawtextSupport => "none");
+  return (await drawtextSupport) !== "none";
 }
 
 /**
@@ -34,6 +43,7 @@ export async function textLayerFilter(
   durationSeconds: number,
   fontBoost = 1
 ): Promise<string> {
+  const label = `t${tag.replace(/[^a-zA-Z0-9]/g, "")}`.slice(0, 40);
   if (await ffmpegSupportsDrawtext()) {
     // An inline text= value is unescaped by the filtergraph parser, then by
     // the option parser, then scanned for %{...} expansions: an apostrophe
@@ -42,9 +52,17 @@ export async function textLayerFilter(
     // exactly as typed.
     const textPath = path.join(dir, `text-${tag}.txt`);
     await fs.writeFile(textPath, clip.textContent || " ", "utf8");
-    return textDrawFilter(timeline, clip, opacity, textPath, await drawtextFontOption(clip.textStyle), fontBoost);
+    return textDrawFilter(
+      timeline,
+      clip,
+      opacity,
+      textPath,
+      await drawtextFontOption(clip.textStyle),
+      fontBoost,
+      label,
+      (await drawtextSupport) === "font-metrics"
+    );
   }
-  const label = `t${tag.replace(/[^a-zA-Z0-9]/g, "")}`.slice(0, 40);
   const colorPath = path.join(dir, `text-${tag}.ass`);
   const mattePath = path.join(dir, `text-${tag}-matte.ass`);
   await writeTextAssFile(colorPath, timeline, clip, opacity, durationSeconds, false, fontBoost);
@@ -128,7 +146,16 @@ function formatAssTime(seconds: number): string {
   return `${hours}:${String(minutes).padStart(2, "0")}:${String(wholeSeconds).padStart(2, "0")}.${String(centiseconds).padStart(2, "0")}`;
 }
 
-function textDrawFilter(timeline: Timeline, clip: Clip, opacity: number, textPath: string, font: string, fontBoost = 1): string {
+function textDrawFilter(
+  timeline: Timeline,
+  clip: Clip,
+  opacity: number,
+  textPath: string,
+  font: string,
+  fontBoost: number,
+  label: string,
+  fontMetrics: boolean
+): string {
   const style = clip.textStyle;
   const fontSize = Math.max(8, Math.round((style?.fontSize ?? Math.round(timeline.height / 12)) * (style?.fontScale ?? 1) * fontBoost));
   const fontColor = rgbaToFfmpeg(style?.color ?? { r: 1, g: 1, b: 1, a: 1 }, 1);
@@ -142,18 +169,59 @@ function textDrawFilter(timeline: Timeline, clip: Clip, opacity: number, textPat
         String(Math.round(style.shadow.offsetY))
       ].join("")
     : "";
-  const background = style?.background?.enabled
-    ? `:box=1:boxcolor=${rgbaToFfmpeg(style.background.color, opacity)}`
-    : "";
   const border = style?.border?.enabled
     ? `:borderw=2:bordercolor=${rgbaToFfmpeg(style.border.color, opacity)}`
     : "";
   const alignment = style?.alignment ?? "center";
   const x = alignment === "left" ? "w*0.05" : alignment === "right" ? "w-text_w-w*0.05" : "(w-text_w)/2";
-  return [
+  // Measured from the font's own line metrics, the text keeps one baseline
+  // whatever its letters are. Measured from the ink, a caption with an accent
+  // or a descender sat a few pixels away from its neighbours, and its box
+  // changed height from one word to the next.
+  const y = fontMetrics ? ":y_align=font:y=(h-text_h)/2" : ":y=(h-text_h)/2";
+  const placed = `drawtext=textfile=${quoteFilterPath(textPath)}:expansion=none${font}:fontsize=${fontSize}:x=${x}${y}`;
+  const text = `${placed}:fontcolor=${fontColor}${shadow}${border}`;
+
+  const box = style?.background?.enabled ? style.background : undefined;
+  const boxAlpha = box ? Math.max(0, Math.min(1, box.color.a)) : 0;
+  if (!box || boxAlpha < 0.004) return `format=rgba,${text}`;
+
+  // The box is drawn first, solid and on its own, with the text only there to
+  // size it. Drawn translucent in one go with the text, FFmpeg blends it into
+  // the empty canvas as if that were black: half transparent came out a
+  // quarter, and darker. Alone it can be rounded and faded as a whole, and the
+  // text then goes on top untouched.
+  const paddingX = Math.round(box.paddingX * fontBoost);
+  const paddingY = Math.round(box.paddingY * fontBoost);
+  const padding = paddingX || paddingY
+    ? `:boxborderw=${fontMetrics ? `${paddingY}|${paddingX}` : Math.round((paddingX + paddingY) / 2)}`
+    : "";
+  const steps = [
     "format=rgba",
-    `drawtext=textfile=${quoteFilterPath(textPath)}:expansion=none${font}:fontcolor=${fontColor}:fontsize=${fontSize}:x=${x}:y=(h-text_h)/2${shadow}${background}${border}`
-  ].join(",");
+    `${placed}:fontcolor=black@0:box=1:boxcolor=${rgbaToFfmpeg({ ...box.color, a: 1 })}${padding}`
+  ];
+  const radius = Math.min(box.radius * fontBoost, fontSize * 0.6 + paddingY);
+  if (radius >= 1) steps.push(roundedCornersFilter(radius, label));
+  if (boxAlpha < 0.999) steps.push(`colorchannelmixer=aa=${round(boxAlpha)}`);
+  steps.push(text);
+  return steps.join(",");
+}
+
+/**
+ * drawtext only draws square boxes. Blurring the box's alpha and cutting it
+ * back at half strength leaves straight edges where they were and rounds the
+ * corners, without having to know where the box ended up.
+ */
+function roundedCornersFilter(radius: number, label: string): string {
+  // The half-strength contour of a blurred corner follows a circle of about 1.86 sigma.
+  const sigma = round(radius / 1.86);
+  // Steep enough for an edge about a pixel and a half wide.
+  const steepness = round(Math.max(2, sigma * 1.67));
+  return [
+    `split=2[${label}a][${label}b];`,
+    `[${label}b]alphaextract,gblur=sigma=${sigma},lut=y='clip((val-128)*${steepness}+128\\,0\\,255)'[${label}c];`,
+    `[${label}a][${label}c]alphamerge`
+  ].join("");
 }
 
 function rgbaToFfmpeg(color: Rgba, opacity = 1): string {
@@ -189,7 +257,7 @@ function quoteFilterValue(value: string): string {
   return `'${optionLevel.replaceAll("'", "'\\''")}'`;
 }
 
-function quoteFilterPath(filePath: string): string {
+export function quoteFilterPath(filePath: string): string {
   return quoteFilterValue(filePath.replaceAll("\\", "/"));
 }
 
