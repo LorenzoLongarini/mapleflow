@@ -8,6 +8,8 @@ import test from "node:test";
 import sharp from "sharp";
 import { EditorSession } from "../src/app/editorSession.js";
 import { ProjectStore } from "../src/app/projectStore.js";
+import { saveRenderedVideo } from "../src/app/session/exportProject.js";
+import { removeStaleTempDirectories } from "../src/core/files.js";
 import { rawOpacityAt } from "../src/core/timeline.js";
 import { ffmpegBinary } from "../src/media/binaries.js";
 import { renderAudioSelectionWav, volumeFilter } from "../src/media/ffmpeg/audio.js";
@@ -531,3 +533,68 @@ async function meanVolumeDb(filePath: string, startSeconds: number, durationSeco
   assert.ok(match, "volumedetect reported no mean volume");
   return Number(match[1]);
 }
+
+test("a finished render is kept under another name when a player holds the destination open", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mapleflow-save-render-"));
+  try {
+    const partial = path.join(dir, "trip.1234abcd.partial.mp4");
+    const wanted = path.join(dir, "trip.mp4");
+    await fs.writeFile(partial, "new render");
+    await fs.writeFile(wanted, "old render, open in a player");
+    await fs.writeFile(path.join(dir, "trip (2).mp4"), "an earlier fallback");
+    const locked = async (from: string, to: string) => {
+      if (to === wanted) throw Object.assign(new Error("EPERM: operation not permitted, rename"), { code: "EPERM" });
+      await fs.rename(from, to);
+    };
+
+    const saved = await saveRenderedVideo(partial, wanted, locked);
+
+    assert.equal(saved, path.join(dir, "trip (3).mp4"));
+    assert.equal(await fs.readFile(saved, "utf8"), "new render");
+    assert.equal(await fs.readFile(wanted, "utf8"), "old render, open in a player");
+    assert.equal(await fs.readFile(path.join(dir, "trip (2).mp4"), "utf8"), "an earlier fallback");
+
+    // Any other failure is reported, and the caller removes the partial file.
+    await fs.writeFile(partial, "another render");
+    const broken = async () => {
+      throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+    };
+    await assert.rejects(saveRenderedVideo(partial, wanted, broken), /rendered but could not be saved/);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("scratch directories left by a killed run are removed once a day old, and nothing else is", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mapleflow-stale-test-"));
+  try {
+    const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+    const make = async (name: string, old: boolean) => {
+      const target = path.join(dir, name);
+      await fs.mkdir(target);
+      await fs.writeFile(path.join(target, "seg-0.mp4"), "x");
+      if (old) {
+        await fs.utimes(path.join(target, "seg-0.mp4"), twoDaysAgo, twoDaysAgo);
+        await fs.utimes(target, twoDaysAgo, twoDaysAgo);
+      }
+      return target;
+    };
+    const stale = await make("mapleflow-render-Ab12Cd", true);
+    const staleProxy = await make("mapleflow-webp-proxy-zz99ZZ", true);
+    const running = await make("mapleflow-render-Xy34Zw", false);
+    const someoneElses = await make("holiday-render-Ab12Cd", true);
+    const project = await make("mapleflow-notes", true);
+    // An old directory in which a file is still being written belongs to a running job.
+    const growing = await make("mapleflow-mix-Qq11Ww", true);
+    await fs.writeFile(path.join(growing, "mix.wav"), "still growing");
+
+    const removed = await removeStaleTempDirectories({ directory: dir });
+
+    assert.equal(removed, 2);
+    const left = (await fs.readdir(dir)).sort();
+    assert.deepEqual(left, [running, someoneElses, project, growing].map((p) => path.basename(p)).sort());
+    assert.ok(!left.includes(path.basename(stale)) && !left.includes(path.basename(staleProxy)));
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});

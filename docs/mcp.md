@@ -73,7 +73,7 @@ The HTTP endpoint and the editor's own server answer only requests made from thi
 |---|---|
 | `set_project_settings` | Frame rate, canvas size, background colour. |
 | `change_speed` | Plays the whole edit faster or slower by a factor, pitch kept. Clips, captions, fades and keyframes are rescaled together. |
-| `export_project` | Render a video, or write XML, FCPXML or a project copy. Without a folder in `outputPath`, the file goes to the applied preset's output folder, otherwise to your Videos folder. |
+| `export_project` | Render a video, or write XML, FCPXML or a project copy. Without a folder in `outputPath`, the file goes to the applied preset's output folder, otherwise to your Videos folder. If the destination is open in another program, the video is saved under the next free name (`name (2).mp4`) and the result carries a `warning`. |
 | `undo` | Revert the latest edit. |
 | `clean_audio` | Noise removal with DeepFilterNet. |
 | `speech_models` | List, download and select the local speech model. |

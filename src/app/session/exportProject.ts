@@ -128,16 +128,14 @@ export class ProjectExporter {
         controller.signal
       );
       if (controller.signal.aborted) throw new ToolError("Export cancelled.");
-      try {
-        await fs.rename(partialPath, outputPath);
-      } catch (error) {
-        throw new ToolError(
-          `The video was rendered but could not be saved as ${outputPath}: `
-          + `${error instanceof Error ? error.message : String(error)}. Close it if it is open in a player and export again.`
-        );
-      }
+      const savedPath = await saveRenderedVideo(partialPath, outputPath);
       if (owns()) this.progress = { active: false, percent: 100, stage: "Done", startedAt };
-      return { ...result, outputPath };
+      if (savedPath === outputPath) return { ...result, outputPath };
+      return {
+        ...result,
+        outputPath: savedPath,
+        warning: `${outputPath} is open in another program, so the video was saved as ${savedPath}.`
+      };
     } catch (error) {
       await fs.rm(partialPath, { force: true }).catch(() => undefined);
       if (controller.signal.aborted) {
@@ -203,4 +201,52 @@ function modeForExtension(outputPath: string | undefined): string | undefined {
     default:
       return undefined;
   }
+}
+
+/**
+ * Move a finished render to the name the user asked for. A player that still
+ * has the previous export open keeps Windows from replacing it; the render
+ * may have taken a long time, so it is then kept under the next free name
+ * beside the one asked for instead of being thrown away.
+ */
+export async function saveRenderedVideo(
+  partialPath: string,
+  outputPath: string,
+  rename: (from: string, to: string) => Promise<void> = fs.rename
+): Promise<string> {
+  let failure: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await rename(partialPath, outputPath);
+      return outputPath;
+    } catch (error) {
+      failure = error;
+      if (!isLockedFileError(error)) break;
+      // A scanner lets go within moments; a player does not.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+  }
+  if (isLockedFileError(failure)) {
+    const extension = path.extname(outputPath);
+    const stem = outputPath.slice(0, outputPath.length - extension.length);
+    for (let copy = 2; copy <= 20; copy++) {
+      const candidate = `${stem} (${copy})${extension}`;
+      if (await pathExists(candidate)) continue;
+      try {
+        await rename(partialPath, candidate);
+        return candidate;
+      } catch {
+        break;
+      }
+    }
+  }
+  throw new ToolError(
+    `The video was rendered but could not be saved as ${outputPath}: `
+    + `${failure instanceof Error ? failure.message : String(failure)}. Close it if it is open in a player and export again.`
+  );
+}
+
+function isLockedFileError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("code" in error)) return false;
+  return error.code === "EPERM" || error.code === "EBUSY" || error.code === "EACCES";
 }

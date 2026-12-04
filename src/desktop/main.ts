@@ -1,6 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { removeStaleTempDirectories } from "../core/files.js";
 import { appPath } from "../core/paths.js";
 import { startMapleFlowUiServer, type RunningUiServer } from "../ui/server.js";
 
@@ -98,6 +99,7 @@ app.whenReady()
       createProject: args.createProject
     });
     await createWindow(server.url);
+    void removeStaleTempDirectories();
   })
   .catch((error: unknown) => {
     dialog.showErrorBox(

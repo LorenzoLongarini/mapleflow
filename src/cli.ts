@@ -1,3 +1,4 @@
+import { removeStaleTempDirectories } from "./core/files.js";
 import { startMapleFlowMcpHttpServer } from "./mcp/http.js";
 import { startMapleFlowMcpStdioServer } from "./mcp/stdio.js";
 import { attachEnvVar, endpointEnvVar, projectPathEnvVar } from "./mcp/launch.js";
@@ -49,6 +50,8 @@ const server = args.transport === "stdio"
       attachUrl: args.attachUrl
     })
   : await startHttp();
+
+void removeStaleTempDirectories();
 
 const shutdown = async () => {
   await server.close();
