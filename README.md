@@ -57,6 +57,8 @@ Then just ask:
 
 > Put the title "Chapter one" on the first three seconds, then export.
 
+For a whole video, [Example prompts](docs/prompts.md) has a template to copy and filled-in examples.
+
 If you run MapleFlow from source, `npm run mcp:install` registers the server with Claude Code and Codex and installs the MapleFlow skill, which teaches the assistant the editing workflow. That setup also works with the editor closed.
 
 ### Presets
