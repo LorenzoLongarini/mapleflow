@@ -1,11 +1,21 @@
 {
   "name": "mapleflow",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "A Windows video editor that AI assistants can drive through MCP.",
   "author": "Lorenzo Longarini",
-  "keywords": ["video-editor", "windows", "mcp", "claude", "claude-code", "codex", "ffmpeg", "whisper", "electron"],
+  "keywords": [
+    "video-editor",
+    "windows",
+    "mcp",
+    "claude",
+    "claude-code",
+    "codex",
+    "ffmpeg",
+    "whisper",
+    "electron"
+  ],
   "license": "GPL-3.0-only",
   "homepage": "https://github.com/LorenzoLongarini/mapleflow",
   "repository": {

@@ -33,7 +33,7 @@ body:
     id: version
     attributes:
       label: MapleFlow version
-      placeholder: "0.1.0"
+      placeholder: "1.0.0"
     validations:
       required: true
   - type: textarea
